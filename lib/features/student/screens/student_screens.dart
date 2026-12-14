@@ -8,122 +8,9 @@ import '../../../core/design_system/app_spacing.dart';
 import '../student_routes.dart';
 import '../widgets/student_page_scaffold.dart';
 
-class StudentHomeScreen extends StatelessWidget {
-  const StudentHomeScreen({
-    required this.user,
-    required this.repository,
-    required this.onOpenTimetable,
-    required this.onOpenActivities,
-    required this.onOpenEvents,
-    super.key,
-  });
-  final AuthUser user;
-  final AcademicRepository repository;
-  final VoidCallback onOpenTimetable;
-  final VoidCallback onOpenActivities;
-  final VoidCallback onOpenEvents;
-
-  @override
-  Widget build(BuildContext context) => StudentPageScaffold(
-    title: 'Home',
-    showAppBar: false,
-    body: FutureBuilder<AcademicLoadState<List<TimetableEntry>>>(
-      future: repository.getStudentTimetable(),
-      builder: (context, snapshot) => _scroll([
-        StudentCard(
-          child: Row(
-            children: [
-              const CircleAvatar(
-                radius: 25,
-                backgroundColor: AppColors.paleBlue,
-                child: Icon(Icons.person_outline, color: AppColors.brandCyan),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Welcome',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyLarge?.copyWith(color: AppColors.slate),
-                    ),
-                    Text(
-                      user.displayName?.trim().isNotEmpty == true
-                          ? user.displayName!
-                          : user.matricNumber ?? 'Student',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const StudentSectionHeading('Enrolled weekly schedule'),
-        if (!snapshot.hasData)
-          const StudentLoadingState()
-        else
-          _academicState<List<TimetableEntry>>(snapshot.data!, (entries) {
-            final recurring = entries
-                .where((entry) => entry.scheduleType == 'recurring_weekly')
-                .toList();
-            if (recurring.isEmpty) {
-              return const StudentEmptyState(
-                title: 'No timetable available',
-                message:
-                    'No enrolled weekly schedule templates are available for this account.',
-                icon: Icons.calendar_today_outlined,
-              );
-            }
-            return StudentCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Weekly timetable',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      TextButton(
-                        onPressed: onOpenTimetable,
-                        child: const Text('View all'),
-                      ),
-                    ],
-                  ),
-                  const Text(
-                    'Recurring templates · not dated class occurrences',
-                    style: TextStyle(color: AppColors.slate),
-                  ),
-                  const Divider(height: AppSpacing.lg),
-                  ...recurring
-                      .take(3)
-                      .map((entry) => _TimetableSummary(entry: entry)),
-                ],
-              ),
-            );
-          }),
-        const StudentSectionHeading('Quick links'),
-        _LinkCard(
-          icon: Icons.menu_book_outlined,
-          title: 'Academic activities',
-          subtitle: 'Timetable and academic information',
-          onTap: onOpenActivities,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _LinkCard(
-          icon: Icons.campaign_outlined,
-          title: 'Events',
-          subtitle: 'University and club bulletin areas',
-          onTap: onOpenEvents,
-        ),
-      ]),
-    ),
-  );
-}
+export '../attendance/qr_scanner_screen.dart';
+export '../home/student_home_screen.dart';
+export '../settings/student_settings_screens.dart';
 
 class ActivitiesScreen extends StatelessWidget {
   const ActivitiesScreen({required this.onOpen, super.key});
@@ -323,22 +210,6 @@ class AttendanceHistoryScreen extends StatelessWidget {
   );
 }
 
-class QrScannerScreen extends StatelessWidget {
-  const QrScannerScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'QR Scanner',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Scanner not connected',
-        message:
-            'Camera scanning and location capture are not implemented in this screen yet.',
-        icon: Icons.qr_code_scanner,
-      ),
-    ),
-  );
-}
-
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
   @override
@@ -375,100 +246,6 @@ class _EventsScreenState extends State<EventsScreen> {
           ),
         ),
       ],
-    ),
-  );
-}
-
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({
-    required this.onOpen,
-    required this.onLogout,
-    super.key,
-  });
-  final ValueChanged<String> onOpen;
-  final VoidCallback onLogout;
-  @override
-  Widget build(BuildContext context) => StudentPageScaffold(
-    title: 'Settings',
-    body: _scroll([
-      const StudentSectionHeading('Preferences'),
-      _LinkCard(
-        icon: Icons.palette_outlined,
-        title: 'Appearance',
-        subtitle: 'Theme and display preferences',
-        onTap: () => onOpen(StudentRoutes.appearance),
-      ),
-      _LinkCard(
-        icon: Icons.notifications_outlined,
-        title: 'Notifications',
-        subtitle: 'Notification controls are not connected',
-        onTap: () => onOpen(StudentRoutes.notifications),
-      ),
-      const StudentSectionHeading('Privacy & security'),
-      _LinkCard(
-        icon: Icons.location_on_outlined,
-        title: 'Location & Privacy',
-        subtitle: 'Location is used for attendance evidence when available',
-        onTap: () => onOpen(StudentRoutes.locationPrivacy),
-      ),
-      _LinkCard(
-        icon: Icons.shield_outlined,
-        title: 'Security & Password',
-        subtitle: 'Account security information',
-        onTap: () => onOpen(StudentRoutes.securityPassword),
-      ),
-      const StudentSectionHeading('Support'),
-      _LinkCard(
-        icon: Icons.help_outline,
-        title: 'Help & Support',
-        subtitle: 'Information about current app capabilities',
-        onTap: () => onOpen(StudentRoutes.helpSupport),
-      ),
-      _LinkCard(
-        icon: Icons.info_outline,
-        title: 'About SmartUMC',
-        subtitle: 'Application information',
-        onTap: () => onOpen(StudentRoutes.about),
-      ),
-      const SizedBox(height: AppSpacing.md),
-      FilledButton.icon(
-        onPressed: onLogout,
-        icon: const Icon(Icons.logout),
-        label: const Text('Sign out'),
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD9232E)),
-      ),
-    ]),
-  );
-}
-
-class AppearanceScreen extends StatelessWidget {
-  const AppearanceScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'Appearance',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Theme preference not connected',
-        message:
-            'SmartUMC currently uses the approved light theme. Theme selection is not saved or applied yet.',
-        icon: Icons.palette_outlined,
-      ),
-    ),
-  );
-}
-
-class LocationPrivacyScreen extends StatelessWidget {
-  const LocationPrivacyScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'Location & Privacy',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Location use',
-        message:
-            'Location is not continuously tracked. Physical attendance may collect a location reading when the student submits attendance and the device provides it. This page does not read or change device permission status.',
-        icon: Icons.location_on_outlined,
-      ),
     ),
   );
 }
@@ -511,38 +288,6 @@ class SecurityPasswordScreen extends StatelessWidget {
   );
 }
 
-class ContactAdministratorScreen extends StatelessWidget {
-  const ContactAdministratorScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'Contact University Administrator',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Contact details unavailable',
-        message:
-            'An approved university administrator contact channel has not been configured.',
-        icon: Icons.support_agent_outlined,
-      ),
-    ),
-  );
-}
-
-class HelpSupportScreen extends StatelessWidget {
-  const HelpSupportScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'Help & Support',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Support information',
-        message:
-            'QR camera scanning, student attendance history, password recovery, and support contact details are not connected yet.',
-        icon: Icons.help_outline,
-      ),
-    ),
-  );
-}
-
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
   @override
@@ -578,22 +323,6 @@ class AboutScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    ),
-  );
-}
-
-class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const StudentPageScaffold(
-    title: 'Notifications',
-    body: Center(
-      child: StudentEmptyState(
-        title: 'Notifications unavailable',
-        message:
-            'Notification delivery and preference storage are not implemented.',
-        icon: Icons.notifications_none_outlined,
       ),
     ),
   );
@@ -681,33 +410,6 @@ class _LinkCard extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _TimetableSummary extends StatelessWidget {
-  const _TimetableSummary({required this.entry});
-  final TimetableEntry entry;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${entry.scheduleDay} · ${entry.startTime}–${entry.endTime}',
-          style: const TextStyle(
-            color: AppColors.brandCyan,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(entry.courseName, style: Theme.of(context).textTheme.titleLarge),
-        Text(
-          '${entry.courseCode ?? 'Course code unavailable'} · Group ${entry.groupId}',
-          style: const TextStyle(color: AppColors.slate),
-        ),
-        Text(entry.venue, style: const TextStyle(color: AppColors.slate)),
-      ],
     ),
   );
 }

@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/academics/academic_repository.dart';
 import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_user.dart';
+import 'attendance/attendance_location_service.dart';
+import 'attendance/attendance_repository.dart';
 import 'screens/student_screens.dart';
+import 'settings/student_settings_controller.dart';
 import 'student_routes.dart';
 import 'widgets/student_bottom_navigation.dart';
 import 'widgets/student_page_scaffold.dart';
@@ -15,12 +18,18 @@ class StudentApplication extends StatefulWidget {
     required this.user,
     required this.authService,
     required this.academicRepository,
+    this.attendanceRepository,
+    this.locationService,
+    this.qrCameraBuilder,
     super.key,
   });
 
   final AuthUser user;
   final AuthService authService;
   final AcademicRepository academicRepository;
+  final AttendanceRepository? attendanceRepository;
+  final AttendanceLocationService? locationService;
+  final QrCameraViewBuilder? qrCameraBuilder;
 
   @override
   State<StudentApplication> createState() => _StudentApplicationState();
@@ -29,6 +38,14 @@ class StudentApplication extends StatefulWidget {
 class _StudentApplicationState extends State<StudentApplication> {
   int _selectedIndex = 0;
   final List<String> _routeStack = [StudentRoutes.home];
+  final StudentSettingsController _settingsController =
+      StudentSettingsController();
+
+  @override
+  void dispose() {
+    _settingsController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,8 +94,6 @@ class _StudentApplicationState extends State<StudentApplication> {
         user: widget.user,
         repository: widget.academicRepository,
         onOpenTimetable: () => _selectTabAndRoute(1, StudentRoutes.timetable),
-        onOpenActivities: () => _selectTabAndRoute(1, StudentRoutes.activities),
-        onOpenEvents: () => _selectTabAndRoute(3, StudentRoutes.events),
       ),
       StudentRoutes.activities => ActivitiesScreen(onOpen: _push),
       StudentRoutes.timetable => TimetableScreen(
@@ -87,7 +102,11 @@ class _StudentApplicationState extends State<StudentApplication> {
       StudentRoutes.academicProgress => const AcademicProgressScreen(),
       StudentRoutes.academicCalendar => const AcademicCalendarScreen(),
       StudentRoutes.attendanceHistory => const AttendanceHistoryScreen(),
-      StudentRoutes.qrScanner => const QrScannerScreen(),
+      StudentRoutes.qrScanner => QrScannerScreen(
+        attendanceRepository: widget.attendanceRepository,
+        locationService: widget.locationService,
+        cameraBuilder: widget.qrCameraBuilder,
+      ),
       StudentRoutes.events => const EventsScreen(),
       StudentRoutes.profile => StudentProfileScreen(
         user: widget.user,
@@ -97,15 +116,26 @@ class _StudentApplicationState extends State<StudentApplication> {
         onOpen: _push,
         onLogout: _confirmLogout,
       ),
-      StudentRoutes.appearance => const AppearanceScreen(),
-      StudentRoutes.locationPrivacy => const LocationPrivacyScreen(),
+      StudentRoutes.appearance => AppearanceScreen(
+        controller: _settingsController,
+        onOpenCalendar: () => _push(StudentRoutes.academicCalendar),
+      ),
+      StudentRoutes.locationPrivacy => LocationPrivacyScreen(
+        controller: _settingsController,
+      ),
       StudentRoutes.securityPassword => SecurityPasswordScreen(
         onContactAdministrator: () => _push(StudentRoutes.contactAdministrator),
         onLogout: _confirmLogout,
       ),
-      StudentRoutes.helpSupport => const HelpSupportScreen(),
+      StudentRoutes.helpSupport => HelpSupportScreen(
+        controller: _settingsController,
+        onContactAdministrator: () => _push(StudentRoutes.contactAdministrator),
+        onOpenSecurityPassword: () => _push(StudentRoutes.securityPassword),
+      ),
       StudentRoutes.about => const AboutScreen(),
-      StudentRoutes.notifications => const NotificationsScreen(),
+      StudentRoutes.notifications => NotificationsScreen(
+        controller: _settingsController,
+      ),
       StudentRoutes.contactAdministrator => const ContactAdministratorScreen(),
       _ => const UnknownStudentScreen(),
     };

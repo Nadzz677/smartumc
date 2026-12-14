@@ -38,6 +38,10 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   flutter_svg: 2.3.2
+  url_launcher: ^6.3.3
+  mobile_scanner: ^7.5.0
+  geolocator: ^14.1.2
+  cloud_functions: ^7.0.1
 
 dev_dependencies:
   flutter_test:
@@ -63,6 +67,9 @@ flutter:
 
   assets:
     - assets/design/login/
+    - assets/design/home/
+    - assets/design/settings/
+    - assets/design/qr/
 
   fonts:
     - family: Inter

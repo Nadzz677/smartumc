@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -15,10 +16,16 @@ import '../../core/design_system/widgets/login_background.dart';
 enum _LoginMode { student, staff }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({required this.authService, this.message, super.key});
+  const LoginScreen({
+    required this.authService,
+    this.message,
+    this.onEnterStudentDemo,
+    super.key,
+  });
 
   final AuthService authService;
   final String? message;
+  final VoidCallback? onEnterStudentDemo;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -333,6 +340,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (kDebugMode &&
+                  widget.onEnterStudentDemo != null &&
+                  _isStudent) ...[
+                const SizedBox(height: AppSpacing.xs),
+                OutlinedButton.icon(
+                  key: const ValueKey('login-debug-student-demo'),
+                  onPressed: _busy ? null : widget.onEnterStudentDemo,
+                  icon: const Icon(Icons.play_arrow_outlined, size: 18),
+                  label: const Text('Preview Student Demo (Debug Only)'),
+                ),
+              ],
             ],
           ),
         ),

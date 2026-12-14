@@ -9,6 +9,9 @@ import 'package:smartumc/core/authentication/auth_service.dart';
 import 'package:smartumc/core/authentication/auth_state.dart';
 import 'package:smartumc/core/authentication/auth_user.dart';
 import 'package:smartumc/core/constants/user_role.dart';
+import 'package:smartumc/features/student/attendance/attendance_location_service.dart';
+import 'package:smartumc/features/student/attendance/attendance_repository.dart';
+import 'package:smartumc/features/student/attendance/qr_attendance_models.dart';
 import 'package:smartumc/features/student/screens/student_screens.dart';
 import 'package:smartumc/features/student/student_application.dart';
 import 'package:smartumc/main.dart';
@@ -79,6 +82,32 @@ class _FakeAcademicRepository implements AcademicRepository {
   }) async => const AcademicLoadState.empty([]);
 }
 
+class _FakeLocationService implements AttendanceLocationService {
+  @override
+  Future<LocationAccessState> checkAccessState() async =>
+      LocationAccessState.unknown;
+
+  @override
+  Future<LocationAccessState> requestAccess() async =>
+      LocationAccessState.ready;
+
+  @override
+  Future<PhysicalLocationEvidence> collectPhysicalEvidence() async =>
+      const PhysicalLocationEvidence.notOpened();
+}
+
+class _FakeAttendanceRepository implements AttendanceRepository {
+  @override
+  Future<AttendanceSubmissionResult> submitQrAttendance({
+    required String rawQrToken,
+    PhysicalLocationEvidence? locationEvidence,
+  }) async => const AttendanceSubmissionResult(
+    sessionId: 'synthetic-session',
+    submissionStatus: 'submitted',
+    locationEvidenceStatus: 'not_opened',
+  );
+}
+
 void main() {
   testWidgets(
     'does not show a protected experience until authorization resolves',
@@ -92,7 +121,7 @@ void main() {
         SmartUMCApp(authService: service, academicRepository: academic),
       );
       await tester.pump();
-      expect(find.text('Welcome'), findsNothing);
+      expect(find.text('A little breathing room'), findsNothing);
       expect(find.text('Log in to access your student portal.'), findsNothing);
 
       repository.user = const AuthUser(
@@ -102,9 +131,9 @@ void main() {
       );
       repository.controller.add(Authenticated(repository.user!));
       await tester.pumpAndSettle();
-      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('My Class Schedule'), findsOneWidget);
       expect(find.text('dit2026001'), findsOneWidget);
-      expect(find.text('No timetable available'), findsOneWidget);
+      expect(find.text('A little breathing room'), findsOneWidget);
 
       await service.logout();
       await tester.pumpAndSettle();
@@ -184,6 +213,9 @@ void main() {
           user: authRepository.user!,
           authService: service,
           academicRepository: _FakeAcademicRepository(),
+          attendanceRepository: _FakeAttendanceRepository(),
+          locationService: _FakeLocationService(),
+          qrCameraBuilder: (_, _) => const SizedBox.expand(),
         ),
       ),
     );
@@ -234,7 +266,7 @@ void main() {
     expect(find.text('No club bulletins'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('student-tab-qr')));
     await tester.pumpAndSettle();
-    expect(find.text('Scanner not connected'), findsOneWidget);
+    expect(find.text('Align QR code within frame'), findsOneWidget);
 
     await authRepository.controller.close();
   });
@@ -331,18 +363,18 @@ void main() {
       );
       await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
-      expect(find.text('Theme preference not connected'), findsOneWidget);
+      expect(find.text('App theme'.toUpperCase()), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('student-back')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Notifications'));
       await tester.pumpAndSettle();
-      expect(find.text('Notifications unavailable'), findsOneWidget);
+      expect(find.text('Academic announcements'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('student-back')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Sign out'));
-      await tester.tap(find.text('Sign out').first);
+      await tester.ensureVisible(find.text('Sign Out'));
+      await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sign out').last);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
       await tester.pumpAndSettle();
       expect(authRepository.user, isNull);
       await authRepository.controller.close();
@@ -387,7 +419,7 @@ void main() {
       const AcademicLoadState.empty([]),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No timetable available'), findsOneWidget);
+    expect(find.text('A little breathing room'), findsOneWidget);
 
     final failedRepository = _FakeAcademicRepository()..timetableFails = true;
     await tester.pumpWidget(
@@ -400,6 +432,47 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Information unavailable'), findsOneWidget);
+    expect(find.text('Schedule unavailable'), findsOneWidget);
+  });
+
+  testWidgets('debug student demo enters StudentApplication and signs out cleanly', (
+    tester,
+  ) async {
+    final repository = _FakeAuthRepository();
+    final service = AuthService(repository: repository);
+    await tester.pumpWidget(
+      SmartUMCApp(
+        authService: service,
+        academicRepository: _FakeAcademicRepository(),
+      ),
+    );
+    await tester.pump();
+    repository.controller.add(const Unauthenticated());
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('login-debug-student-demo')),
+    );
+    await tester.tap(find.byKey(const ValueKey('login-debug-student-demo')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Demo Student'), findsOneWidget);
+    expect(find.text('My Class Schedule'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('student-tab-profile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign Out'));
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Log in to access your student portal.'),
+      findsOneWidget,
+    );
+    await repository.controller.close();
   });
 }
