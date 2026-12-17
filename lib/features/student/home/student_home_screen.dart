@@ -57,7 +57,7 @@ class StudentHomeScreen extends StatelessWidget {
               future: repository.getStudentTimetable(),
               builder: (context, snapshot) {
                 return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
@@ -113,26 +113,6 @@ class StudentHomeScreen extends StatelessWidget {
                               context,
                               label: 'Learning Portal',
                               url: _learningPortalUrl,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          _QuickLinkCard(
-                            key: const ValueKey('quick-link-payment-portal'),
-                            title: 'Payment Portal',
-                            subtitle: 'Access student payment services',
-                            icon: ClipRRect(
-                              borderRadius: BorderRadius.circular(5),
-                              child: Image.asset(
-                                'assets/design/home/payment_portal_icon.png',
-                                width: 30,
-                                height: 30,
-                                fit: BoxFit.cover,
-                                excludeFromSemantics: true,
-                              ),
-                            ),
-                            onTap: () => _showMessage(
-                              context,
-                              'Payment Portal link is not configured yet.',
                             ),
                           ),
                         ],
@@ -306,10 +286,7 @@ class _ClassOverviewCard extends StatelessWidget {
                   onTap: onOpenTimetable,
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 2,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(4, 2, 0, 2),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

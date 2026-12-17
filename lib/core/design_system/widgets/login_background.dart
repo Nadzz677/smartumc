@@ -1,12 +1,7 @@
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../app_colors.dart';
-
-/// Figma's three blurred SVG shapes, scaled from its 393 x 852 mobile frame.
+/// Soft ambient mesh background matching the SmartUMC Figma Splash & Login
+/// frames, rendered natively with radial gradients for 60fps cold-start speed.
 class LoginBackground extends StatelessWidget {
   const LoginBackground({required this.child, super.key});
 
@@ -14,73 +9,74 @@ class LoginBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = math
-            .min(constraints.maxWidth / 393, constraints.maxHeight / 852)
-            .clamp(0.65, 1.4)
-            .toDouble();
-        final canvasWidth = 393 * scale;
-        final canvasHeight = 852 * scale;
-        final offsetX = (constraints.maxWidth - canvasWidth) / 2;
-        final offsetY = (constraints.maxHeight - canvasHeight) / 2;
-
-        Widget wave({
-          required String asset,
-          required double left,
-          required double top,
-          required double width,
-          required double height,
-        }) {
-          return Positioned(
-            left: offsetX + left * scale,
-            top: offsetY + top * scale,
-            width: width * scale,
-            height: height * scale,
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: 40 * scale,
-                sigmaY: 40 * scale,
-              ),
-              child: SvgPicture.asset(
-                asset,
-                fit: BoxFit.fill,
-                excludeFromSemantics: true,
-              ),
-            ),
-          );
-        }
-
-        return Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.hardEdge,
-          children: [
-            const ColoredBox(color: AppColors.white),
-            wave(
-              asset: 'assets/design/login/wave_top_1.svg',
-              left: -6,
-              top: -270,
-              width: 595,
-              height: 810,
-            ),
-            wave(
-              asset: 'assets/design/login/wave_top_2.svg',
-              left: -232,
-              top: -49,
-              width: 657,
-              height: 790,
-            ),
-            wave(
-              asset: 'assets/design/login/wave_bottom.svg',
-              left: -56,
-              top: 340,
-              width: 643,
-              height: 740,
-            ),
-            child,
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
+      children: [
+        const RepaintBoundary(
+          child: CustomPaint(
+            painter: _AmbientMeshPainter(),
+            isComplex: true,
+            willChange: false,
+          ),
+        ),
+        child,
+      ],
     );
   }
+}
+
+class _AmbientMeshPainter extends CustomPainter {
+  const _AmbientMeshPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = const Color(0xFFFAFBFD));
+
+    // Top-right cool slate-blue mist.
+    _drawGlow(
+      canvas,
+      center: Offset(size.width * 0.88, size.height * 0.16),
+      radius: size.longestSide * 0.56,
+      color: const Color(0xFFCBD8E6).withValues(alpha: 0.72),
+    );
+
+    // Mid-left warm gold/cream glow.
+    _drawGlow(
+      canvas,
+      center: Offset(size.width * 0.08, size.height * 0.50),
+      radius: size.longestSide * 0.54,
+      color: const Color(0xFFF2DFB4).withValues(alpha: 0.78),
+    );
+
+    // Bottom-right soft sky-blue glow.
+    _drawGlow(
+      canvas,
+      center: Offset(size.width * 0.84, size.height * 0.86),
+      radius: size.longestSide * 0.60,
+      color: const Color(0xFF9AD7EC).withValues(alpha: 0.82),
+    );
+  }
+
+  void _drawGlow(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required Color color,
+  }) {
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          color,
+          color.withValues(alpha: color.a * 0.45),
+          color.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.52, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AmbientMeshPainter oldDelegate) => false;
 }

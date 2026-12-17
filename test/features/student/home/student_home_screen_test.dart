@@ -160,7 +160,7 @@ void main() {
     );
   });
 
-  testWidgets('launches Student Portal and Learning Portal URLs and handles unconfigured Payment Portal', (
+  testWidgets('launches Student Portal and Learning Portal URLs without Payment Portal', (
     tester,
   ) async {
     final launchedUris = <Uri>[];
@@ -178,6 +178,10 @@ void main() {
 
     expect(find.text('Good afternoon,'), findsOneWidget);
     expect(find.text('Quick Links'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('quick-link-payment-portal')),
+      findsNothing,
+    );
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('quick-link-student-portal')),
@@ -195,17 +199,6 @@ void main() {
       Uri.parse('https://vcampus.usas.edu.my/'),
       Uri.parse('https://lms.usas.edu.my/v2/index.php'),
     ]);
-
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('quick-link-payment-portal')),
-    );
-    await tester.tap(find.byKey(const ValueKey('quick-link-payment-portal')));
-    await tester.pump();
-
-    expect(
-      find.text('Payment Portal link is not configured yet.'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('shows fallback snackbar if portal launch fails', (tester) async {

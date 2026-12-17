@@ -6,12 +6,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'core/academics/academic_repository.dart';
+import 'core/academics/firebase_academic_repository.dart';
 import 'core/authentication/auth_service.dart';
 import 'core/authentication/firebase_auth_repository.dart';
-import 'core/academics/firebase_academic_repository.dart';
-import 'core/academics/academic_repository.dart';
+import 'core/design_system/app_colors.dart';
 import 'core/design_system/app_theme.dart';
+import 'core/design_system/widgets/login_background.dart';
 import 'features/authentication/authentication_gate.dart';
+import 'features/authentication/splash_screen.dart';
 import 'features/student/settings/student_settings_controller.dart';
 import 'firebase_options.dart';
 
@@ -24,8 +28,13 @@ const _firebaseEmulatorHostOverride = String.fromEnvironment(
   defaultValue: '',
 );
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SmartUMCBootstrapApp());
+}
+
+Future<({AuthService authService, AcademicRepository academicRepository})>
+_initializeBackend() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   if (_useFirebaseEmulators) {
@@ -62,13 +71,139 @@ Future<void> main() async {
     auth: FirebaseAuth.instance,
     firestore: FirebaseFirestore.instance,
   );
-  runApp(
-    SmartUMCApp(
-      authService: authService,
-      academicRepository: academicRepository,
-      authStatusTransitionDuration: const Duration(milliseconds: 900),
-    ),
-  );
+  return (authService: authService, academicRepository: academicRepository);
+}
+
+/// Renders the Figma SplashScreen on the very first frame while Firebase and
+/// saved preferences initialize asynchronously in the background.
+class SmartUMCBootstrapApp extends StatefulWidget {
+  const SmartUMCBootstrapApp({super.key});
+
+  @override
+  State<SmartUMCBootstrapApp> createState() => _SmartUMCBootstrapAppState();
+}
+
+class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
+  final StudentSettingsController _settingsController =
+      StudentSettingsController();
+
+  ({AuthService authService, AcademicRepository academicRepository})? _services;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_settingsController.loadPreferences());
+    unawaited(_bootstrap());
+  }
+
+  Future<void> _bootstrap() async {
+    try {
+      final backendFuture = _initializeBackend();
+      await Future.wait<void>([
+        backendFuture.then((_) {}),
+        Future<void>.delayed(const Duration(milliseconds: 2400)),
+      ]);
+      final services = await backendFuture;
+      if (!mounted) return;
+      setState(() {
+        _services = services;
+        _failed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settingsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _settingsController,
+      builder: (context, _) {
+        final services = _services;
+        final Widget home;
+        if (services != null) {
+          home = AuthenticationGate(
+            key: const ValueKey('bootstrap-ready'),
+            authService: services.authService,
+            academicRepository: services.academicRepository,
+            settingsController: _settingsController,
+            statusTransitionDuration: const Duration(milliseconds: 900),
+          );
+        } else if (_failed) {
+          home = Scaffold(
+            key: const ValueKey('bootstrap-error'),
+            body: LoginBackground(
+              child: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_outlined,
+                          size: 48,
+                          color: AppColors.brandNavy,
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Unable to start SmartUMC',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.brandNavy,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Please check your connection and try again.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.slate),
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: () {
+                            setState(() => _failed = false);
+                            unawaited(_bootstrap());
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        } else {
+          home = const SplashScreen(key: ValueKey('bootstrap-splash'));
+        }
+
+        return MaterialApp(
+          title: 'SmartUMC',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: _settingsController.themeMode,
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: home,
+          ),
+        );
+      },
+    );
+  }
 }
 
 class SmartUMCApp extends StatefulWidget {
