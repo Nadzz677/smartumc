@@ -4,6 +4,8 @@ import '../../../core/academics/academic_models.dart';
 import '../../../core/academics/academic_repository.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
+import '../attendance/attendance_repository.dart';
+import '../attendance/qr_attendance_models.dart';
 import '../widgets/student_page_scaffold.dart';
 
 class TimetableScreen extends StatefulWidget {
@@ -754,11 +756,55 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
   }
 }
 
-class AttendanceHistoryScreen extends StatelessWidget {
-  const AttendanceHistoryScreen({super.key});
+class AttendanceHistoryScreen extends StatefulWidget {
+  const AttendanceHistoryScreen({this.repository, super.key});
+
+  final AttendanceRepository? repository;
+
+  @override
+  State<AttendanceHistoryScreen> createState() =>
+      _AttendanceHistoryScreenState();
+}
+
+class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
+  Future<StudentAttendanceHistoryResult>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repository?.getStudentAttendanceHistory();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final future = _future;
+    if (future == null) {
+      return _buildBody(context, data: null, loading: false, error: null);
+    }
+
+    return FutureBuilder<StudentAttendanceHistoryResult>(
+      future: future,
+      builder: (context, snapshot) {
+        return _buildBody(
+          context,
+          data: snapshot.data,
+          loading: snapshot.connectionState == ConnectionState.waiting,
+          error: snapshot.hasError ? 'Unable to load attendance history right now.' : null,
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context, {
+    required StudentAttendanceHistoryResult? data,
+    required bool loading,
+    required String? error,
+  }) {
+    final verifiedText = data != null ? '${data.summary.verifiedCount}' : '-';
+    final unverifiedText = data != null ? '${data.summary.unverifiedCount}' : '-';
+    final missingText = data != null ? '${data.summary.missingCount}' : '-';
+
     return StudentPageScaffold(
       title: 'Attendance History',
       body: SingleChildScrollView(
@@ -766,35 +812,35 @@ class AttendanceHistoryScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
                 Expanded(
                   child: _IndicatorSummaryCard(
                     label: 'Verified attendance',
-                    count: '—',
-                    background: Color(0xFFF0FDF4),
-                    border: Color(0xFFBBF7D0),
-                    foreground: Color(0xFF166534),
+                    count: verifiedText,
+                    background: const Color(0xFFF0FDF4),
+                    border: const Color(0xFFBBF7D0),
+                    foreground: const Color(0xFF166534),
                   ),
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _IndicatorSummaryCard(
                     label: 'Unverified attendance',
-                    count: '—',
-                    background: Color(0xFFFEFCE8),
-                    border: Color(0xFFFDE68A),
-                    foreground: Color(0xFF854D0E),
+                    count: unverifiedText,
+                    background: const Color(0xFFFEFCE8),
+                    border: const Color(0xFFFDE68A),
+                    foreground: const Color(0xFF854D0E),
                   ),
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _IndicatorSummaryCard(
                     label: 'No recorded scan',
-                    count: '—',
-                    background: Color(0xFFFEF2F2),
-                    border: Color(0xFFFECACA),
-                    foreground: Color(0xFF991B1B),
+                    count: missingText,
+                    background: const Color(0xFFFEF2F2),
+                    border: const Color(0xFFFECACA),
+                    foreground: const Color(0xFF991B1B),
                   ),
                 ),
               ],
@@ -821,23 +867,61 @@ class AttendanceHistoryScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Attendance history unavailable',
-                    style: TextStyle(
-                      color: AppColors.inkOf(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                  if (loading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (error != null)
+                    Text(
+                      error,
+                      style: TextStyle(
+                        color: AppColors.mutedOf(context),
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    )
+                  else if (data == null) ...[
+                    Text(
+                      'Attendance history unavailable',
+                      style: TextStyle(
+                        color: AppColors.inkOf(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Your past attendance records are not available here yet.',
-                    style: TextStyle(
-                      color: AppColors.mutedOf(context),
-                      fontSize: 13,
-                      height: 1.45,
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your past attendance records are not available here yet.',
+                      style: TextStyle(
+                        color: AppColors.mutedOf(context),
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
+                  ] else if (data.records.isEmpty) ...[
+                    Text(
+                      'No attendance records yet',
+                      style: TextStyle(
+                        color: AppColors.inkOf(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your QR attendance scans will appear here once recorded.',
+                      style: TextStyle(
+                        color: AppColors.mutedOf(context),
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    ),
+                  ] else
+                    for (var i = 0; i < data.records.length; i++) ...[
+                      if (i > 0) Divider(height: 20, color: AppColors.dividerOf(context)),
+                      _AttendanceHistoryRow(record: data.records[i]),
+                    ],
                 ],
               ),
             ),
@@ -853,6 +937,69 @@ class AttendanceHistoryScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AttendanceHistoryRow extends StatelessWidget {
+  const _AttendanceHistoryRow({required this.record});
+
+  final StudentAttendanceHistoryRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final (badgeBg, badgeFg, badgeLabel) = switch (record.displayIndicator) {
+      'green' => (const Color(0xFFECFDF5), const Color(0xFF15803D), 'Verified'),
+      'yellow' => (const Color(0xFFFFFBEB), const Color(0xFFB45309), 'Unverified'),
+      'red' => (const Color(0xFFFEF2F2), const Color(0xFFB91C1C), 'No Scan'),
+      _ => (const Color(0xFFF1F5F9), const Color(0xFF475569), record.submissionStatus),
+    };
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                record.courseCode != null
+                    ? '${record.courseCode} · ${record.courseName}'
+                    : record.courseName,
+                style: TextStyle(
+                  color: AppColors.inkOf(context),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${record.classDate} · ${record.startTime}-${record.endTime} · ${record.venue}',
+                style: TextStyle(
+                  color: AppColors.mutedOf(context),
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            badgeLabel,
+            style: TextStyle(
+              color: badgeFg,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

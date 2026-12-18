@@ -14,6 +14,7 @@ import 'auth_status_screen.dart';
 import 'debug_demo_persistence.dart';
 import 'login_screen.dart';
 import 'splash_screen.dart';
+import 'web_portal_login_screen.dart';
 
 /// Keeps every protected experience behind resolved Firebase identity,
 /// trusted role claims, and an active matching user profile.
@@ -158,6 +159,12 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
       );
     }
     if (state is Unauthenticated) {
+      if (kIsWeb) {
+        return WebPortalLoginScreen(
+          authService: widget.authService,
+          message: state.message,
+        );
+      }
       return LoginScreen(
         authService: widget.authService,
         message: state.message,
@@ -165,9 +172,16 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
       );
     }
     if (state is AuthFailure || _streamError) {
+      const errorMsg = 'Unable to verify your account. Please try again.';
+      if (kIsWeb) {
+        return WebPortalLoginScreen(
+          authService: widget.authService,
+          message: errorMsg,
+        );
+      }
       return LoginScreen(
         authService: widget.authService,
-        message: 'Unable to verify your account. Please try again.',
+        message: errorMsg,
         onEnterStudentDemo: kDebugMode ? _enterDebugDemo : null,
       );
     }

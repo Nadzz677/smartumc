@@ -5,4 +5,8 @@ abstract interface class AttendanceRepository {
     required String rawQrToken,
     PhysicalLocationEvidence? locationEvidence,
   });
+
+  Future<StudentAttendanceHistoryResult> getStudentAttendanceHistory({
+    String? semesterId,
+  });
 }

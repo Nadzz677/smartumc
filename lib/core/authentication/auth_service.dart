@@ -49,15 +49,18 @@ class AuthService {
     );
   }
 
-  /// Handles lecturer and Super Admin login using provisioned email credentials.
+  /// Handles lecturer and Super Admin login using provisioned email or Staff ID.
   Future<AuthUser> loginStaff({
     required String email,
     required String password,
   }) async {
-    final sanitizedEmail = email.trim().toLowerCase();
-    if (!sanitizedEmail.contains('@') || sanitizedEmail.contains(' ')) {
-      throw const FormatException('Enter a valid staff email address.');
+    final trimmed = email.trim().toLowerCase();
+    if (trimmed.isEmpty || trimmed.contains(' ')) {
+      throw const FormatException('Enter a valid staff email or ID.');
     }
+    final sanitizedEmail = trimmed.contains('@')
+        ? trimmed
+        : '$trimmed@staff.smartumc.invalid';
     if (password.isEmpty) {
       throw ArgumentError('Password cannot be empty.');
     }

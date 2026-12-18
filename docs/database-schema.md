@@ -225,3 +225,18 @@ date bounds, recurrence exceptions, and schedule provenance remain pending.
 - **Code-verified implementation:** The student UI consumes the existing `AcademicRepository` methods for authenticated student semesters, offerings, and timetable entries. It does not issue Firestore reads itself.
 - **Code-verified implementation:** Mission 09.2 added no collections or fields. Attendance-history UI does not read `attendanceSessions` or `attendanceRecords`; bulletin UI does not read or create bulletin records.
 - **Proposed design:** Student attendance history should be provided through a trusted, student-scoped backend capability before the UI is connected. Bulletin and academic-result data sources require approved requirements and access rules before integration.
+
+## Phase 4A — Complete Backend & 11-Collection Schema
+
+### Code-verified implementation
+
+- **Approved 11 flat collections:** Preserves the 7 Mission 06–08 collections (`users`, `semesters`, `courses`, `courseOfferings`, `enrollments`, `attendanceSessions`, `attendanceRecords`) and adds 4 flat portal collections (`bulletins`, `calendarEvents`, `academicResults`, `supportTickets`).
+- **Zero client writes:** `firestore.rules` (authored via `firestore-rules-author`) enforces `allow create, update, delete: if false` on all 11 collections plus the catch-all. `users` listing and both attendance collections remain strictly denied to direct client access. Published `bulletins` and `calendarEvents` are readable by active authenticated users; published `academicResults` are readable only by the owning student or `super_admin`; `supportTickets` are readable only by the requester or `super_admin`.
+- **24 Cloud Functions Gen 2 callables (`functions/src/index.ts`):**
+  - *Attendance (8):* Preserves all 6 Mission 08 callables and adds `listLecturerAttendanceSessions` (`lecturer`) and `getStudentAttendanceHistory` (`student`, computing green/yellow/red summary without leaking raw GPS coordinates or token digests).
+  - *Admin & User Provisioning (7):* `getAdminDashboardOverview` (real Firestore counts, zero hardcoded numbers), `listUsers`, `getStudentProfile`, `createSyntheticStudent` (sets password in Firebase Auth only, never stored in Firestore, no auto-enrollment), `updateStudentProfile`, `createSyntheticLecturer` (Staff ID alias `<staffId>@staff.smartumc.invalid`), and `updateUserStatus` (blocks self-deactivation, syncs Auth `disabled` + custom claims + profile status with rollback).
+  - *Academic, Portal & Support (9):* `upsertCourse`, `upsertCourseOffering` (with venue/lecturer time-conflict detection), `assignStudentEnrollment` (deterministic `{offeringId}_{studentUid}`), `updateEnrollmentStatus`, `upsertBulletin`, `upsertCalendarEvent`, `upsertAcademicResult` (deterministic `{semesterId}_{courseId}_{studentUid}`), `submitSupportTicket` (`student | lecturer | super_admin`), and `updateSupportTicket` (`super_admin`).
+- **Verification:**
+  - `npm --prefix functions test`: **24/24** unit tests passed (`tsc` 0 errors).
+  - `firebase emulators:exec --project demo-smartumc --only auth,firestore,functions "npm --prefix functions run test:rules && npm --prefix functions run test:emulator"`: **24/24** callables loaded, `test:rules` passed, **4/4** emulator integration suites (`auth`, `academic`, `attendance`, `admin`) passed with 0 failures. Note: ran on host Node 24 while `functions/package.json` targets Node 22 (existing Mission 07.3 runtime note applies).
+

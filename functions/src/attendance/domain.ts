@@ -304,3 +304,118 @@ export function validateQrToken(
   if (mode === 'static') return data.bucket === undefined;
   return Number.isSafeInteger(data.bucket) && data.bucket === Math.floor(nowMs / QR_ROTATION_MS);
 }
+
+export interface StudentHistorySessionMeta {
+  sessionId: string;
+  courseOfferingId: string;
+  courseCode: string | null;
+  courseName: string;
+  semesterId: string;
+  groupId: string;
+  attendanceMode: string;
+  status: string;
+  classDate: string;
+  startTime: string;
+  endTime: string;
+  venue: string;
+}
+
+export interface StudentHistoryRawRecord {
+  sessionId: string;
+  displayIndicator: AttendanceIndicator;
+  submissionStatus: string;
+  scanAt: string | null;
+  lecturerJudgementStatus: string | null;
+}
+
+export interface StudentHistoryRow {
+  sessionId: string;
+  courseOfferingId: string;
+  courseCode: string | null;
+  courseName: string;
+  semesterId: string;
+  groupId: string;
+  classDate: string;
+  startTime: string;
+  endTime: string;
+  venue: string;
+  attendanceMode: string;
+  displayIndicator: AttendanceIndicator;
+  submissionStatus: 'submitted' | 'not_submitted';
+  scanAt: string | null;
+  lecturerJudgementStatus: string | null;
+}
+
+export function summarizeStudentAttendanceHistory(
+  enrolledSessions: readonly StudentHistorySessionMeta[],
+  rawRecords: readonly StudentHistoryRawRecord[],
+): {
+  summary: { verifiedCount: number; unverifiedCount: number; missingCount: number };
+  records: StudentHistoryRow[];
+} {
+  const bySession = new Map<string, StudentHistoryRawRecord>();
+  for (const record of rawRecords) {
+    bySession.set(record.sessionId, record);
+  }
+
+  let verifiedCount = 0;
+  let unverifiedCount = 0;
+  let missingCount = 0;
+  const rows: StudentHistoryRow[] = [];
+
+  for (const session of enrolledSessions) {
+    const record = bySession.get(session.sessionId);
+    if (record) {
+      const indicator = record.displayIndicator ?? null;
+      if (indicator === 'green') verifiedCount += 1;
+      else if (indicator === 'yellow') unverifiedCount += 1;
+      rows.push({
+        sessionId: session.sessionId,
+        courseOfferingId: session.courseOfferingId,
+        courseCode: session.courseCode,
+        courseName: session.courseName,
+        semesterId: session.semesterId,
+        groupId: session.groupId,
+        classDate: session.classDate,
+        startTime: session.startTime,
+        endTime: session.endTime,
+        venue: session.venue,
+        attendanceMode: session.attendanceMode,
+        displayIndicator: indicator,
+        submissionStatus: 'submitted',
+        scanAt: record.scanAt ?? null,
+        lecturerJudgementStatus: record.lecturerJudgementStatus ?? 'pending',
+      });
+    } else if (session.status === 'closed') {
+      missingCount += 1;
+      rows.push({
+        sessionId: session.sessionId,
+        courseOfferingId: session.courseOfferingId,
+        courseCode: session.courseCode,
+        courseName: session.courseName,
+        semesterId: session.semesterId,
+        groupId: session.groupId,
+        classDate: session.classDate,
+        startTime: session.startTime,
+        endTime: session.endTime,
+        venue: session.venue,
+        attendanceMode: session.attendanceMode,
+        displayIndicator: 'red',
+        submissionStatus: 'not_submitted',
+        scanAt: null,
+        lecturerJudgementStatus: null,
+      });
+    }
+  }
+
+  rows.sort((a, b) => {
+    const dateCmp = b.classDate.localeCompare(a.classDate);
+    if (dateCmp !== 0) return dateCmp;
+    return b.startTime.localeCompare(a.startTime);
+  });
+
+  return {
+    summary: { verifiedCount, unverifiedCount, missingCount },
+    records: rows,
+  };
+}

@@ -163,6 +163,11 @@ class DebugDemoAcademicRepository implements AcademicRepository {
 /// Debug-only attendance repository that validates QR structure locally.
 class DebugDemoAttendanceRepository implements AttendanceRepository {
   @override
+  Future<StudentAttendanceHistoryResult> getStudentAttendanceHistory({
+    String? semesterId,
+  }) async => const StudentAttendanceHistoryResult.empty();
+
+  @override
   Future<AttendanceSubmissionResult> submitQrAttendance({
     required String rawQrToken,
     PhysicalLocationEvidence? locationEvidence,

@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
-import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
-import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
-import { parseUserRole } from '../authorization';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { requireActiveIdentity as verifyActiveIdentity } from '../authorization/guard';
 import {
   AttendanceDomainError,
+  AttendanceIndicator,
   buildLocationEvidence,
   createQrToken,
   indicatorForSubmission,
+  StudentHistoryRawRecord,
+  StudentHistorySessionMeta,
+  summarizeStudentAttendanceHistory,
   validateOccurrence,
   validateQrToken,
   validateQrMode,
@@ -20,26 +23,12 @@ const firestore = getFirestore();
 
 type Role = 'student' | 'lecturer';
 
-async function requireActiveIdentity(request: CallableRequest<unknown>, role: Role): Promise<string> {
-  const authContext = request.auth;
-  if (!authContext) throw new HttpsError('unauthenticated', 'Sign in is required.');
-  const uid = authContext.uid;
-  if (authContext.token.active !== true || parseUserRole(authContext.token.role) !== role) {
-    throw new HttpsError('permission-denied', 'The account is not authorized for this operation.');
-  }
-  const [authUser, profileSnapshot] = await Promise.all([
-    getAuth().getUser(uid),
-    firestore.collection('users').doc(uid).get(),
-  ]);
-  const profile = profileSnapshot.data();
-  if (
-    authUser.disabled || authUser.customClaims?.active !== true ||
-    parseUserRole(authUser.customClaims?.role) !== role ||
-    !profileSnapshot.exists || profile?.status !== 'active' || profile.role !== role
-  ) {
-    throw new HttpsError('permission-denied', 'The account is inactive or its trusted role is invalid.');
-  }
-  return uid;
+async function requireActiveIdentity(
+  request: Parameters<typeof verifyActiveIdentity>[0],
+  role: Role,
+): Promise<string> {
+  const identity = await verifyActiveIdentity(request, [role]);
+  return identity.uid;
 }
 
 function requiredString(value: unknown, field: string): string {
@@ -280,6 +269,139 @@ export const getLecturerSessionAttendance = onCall(async (request) => {
       };
     }));
     return { sessionId, status: session.status, attendanceMode: session.attendanceMode, students: rows };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const listLecturerAttendanceSessions = onCall(async (request) => {
+  try {
+    const lecturerUid = await requireActiveIdentity(request, 'lecturer');
+    const offeringFilter =
+      typeof request.data?.courseOfferingId === 'string' && request.data.courseOfferingId.trim() !== ''
+        ? request.data.courseOfferingId.trim()
+        : null;
+    const snapshot = await firestore
+      .collection('attendanceSessions')
+      .where('lecturerUid', '==', lecturerUid)
+      .get();
+
+    const sessions = snapshot.docs
+      .filter((doc) => !offeringFilter || doc.data().courseOfferingId === offeringFilter)
+      .map((doc) => {
+        const data = doc.data();
+        return {
+          sessionId: doc.id,
+          courseOfferingId: data.courseOfferingId ?? null,
+          semesterId: data.semesterId ?? null,
+          attendanceMode: data.attendanceMode ?? null,
+          qrMode: data.qrMode ?? null,
+          status: data.status ?? null,
+          occurrence: data.occurrence ?? null,
+          createdAt: data.createdAt?.toDate?.().toISOString() ?? null,
+          openedAt: data.openedAt?.toDate?.().toISOString() ?? null,
+          closedAt: data.closedAt?.toDate?.().toISOString() ?? null,
+        };
+      })
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+
+    return { sessions };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const getStudentAttendanceHistory = onCall(async (request) => {
+  try {
+    const studentUid = await requireActiveIdentity(request, 'student');
+    const semesterFilter =
+      typeof request.data?.semesterId === 'string' && request.data.semesterId.trim() !== ''
+        ? request.data.semesterId.trim()
+        : null;
+
+    const [enrollmentsSnapshot, recordsSnapshot] = await Promise.all([
+      firestore.collection('enrollments').where('studentUid', '==', studentUid).get(),
+      firestore.collection('attendanceRecords').where('studentUid', '==', studentUid).get(),
+    ]);
+
+    const activeEnrollments = enrollmentsSnapshot.docs
+      .map((doc) => doc.data())
+      .filter(
+        (enrollment) =>
+          enrollment.status === 'enrolled' &&
+          typeof enrollment.courseOfferingId === 'string' &&
+          (!semesterFilter || enrollment.semesterId === semesterFilter),
+      );
+
+    if (activeEnrollments.length === 0) {
+      return {
+        summary: { verifiedCount: 0, unverifiedCount: 0, missingCount: 0 },
+        records: [],
+      };
+    }
+
+    const offeringIds = [...new Set(activeEnrollments.map((e) => e.courseOfferingId as string))];
+    const courseIds = [...new Set(activeEnrollments.map((e) => e.courseId as string).filter(Boolean))];
+
+    const [courseDocs, sessionSnapshots] = await Promise.all([
+      Promise.all(courseIds.map((id) => firestore.collection('courses').doc(id).get())),
+      Promise.all(
+        offeringIds.map((offeringId) =>
+          firestore.collection('attendanceSessions').where('courseOfferingId', '==', offeringId).get(),
+        ),
+      ),
+    ]);
+
+    const courseById = new Map<string, Record<string, unknown>>();
+    for (const doc of courseDocs) {
+      if (doc.exists) courseById.set(doc.id, doc.data()!);
+    }
+
+    const offeringCourseId = new Map<string, string>();
+    for (const enrollment of activeEnrollments) {
+      if (typeof enrollment.courseOfferingId === 'string' && typeof enrollment.courseId === 'string') {
+        offeringCourseId.set(enrollment.courseOfferingId, enrollment.courseId);
+      }
+    }
+
+    const enrolledSessions: StudentHistorySessionMeta[] = [];
+    for (const snap of sessionSnapshots) {
+      for (const doc of snap.docs) {
+        const session = doc.data();
+        const offeringId = typeof session.courseOfferingId === 'string' ? session.courseOfferingId : '';
+        const courseId = offeringCourseId.get(offeringId) ?? '';
+        const course = courseById.get(courseId);
+        const occurrence = (session.occurrence ?? {}) as Record<string, unknown>;
+        enrolledSessions.push({
+          sessionId: doc.id,
+          courseOfferingId: offeringId,
+          courseCode: typeof course?.courseCode === 'string' ? course.courseCode : null,
+          courseName: typeof course?.courseName === 'string' ? course.courseName : courseId || 'Course',
+          semesterId: typeof session.semesterId === 'string' ? session.semesterId : '',
+          groupId: typeof occurrence.groupId === 'string' ? occurrence.groupId : '',
+          attendanceMode: typeof session.attendanceMode === 'string' ? session.attendanceMode : 'physical',
+          status: typeof session.status === 'string' ? session.status : 'created',
+          classDate: typeof occurrence.classDate === 'string' ? occurrence.classDate : '',
+          startTime: typeof occurrence.startTime === 'string' ? occurrence.startTime : '',
+          endTime: typeof occurrence.endTime === 'string' ? occurrence.endTime : '',
+          venue: typeof occurrence.venue === 'string' ? occurrence.venue : '',
+        });
+      }
+    }
+
+    const rawRecords: StudentHistoryRawRecord[] = recordsSnapshot.docs.map((doc) => {
+      const data = doc.data();
+      const judgement = data.lecturerJudgement as Record<string, unknown> | undefined;
+      return {
+        sessionId: typeof data.sessionId === 'string' ? data.sessionId : '',
+        displayIndicator: (data.displayIndicator as AttendanceIndicator) ?? null,
+        submissionStatus: typeof data.submissionStatus === 'string' ? data.submissionStatus : 'submitted',
+        scanAt: data.scanAt?.toDate?.().toISOString() ?? null,
+        lecturerJudgementStatus: typeof judgement?.status === 'string' ? judgement.status : 'pending',
+      };
+    });
+
+    return summarizeStudentAttendanceHistory(enrolledSessions, rawRecords);
   } catch (error) {
     return rethrow(error);
   }

@@ -80,7 +80,7 @@ class FirebaseAuthRepository implements AuthRepository {
   }) => _signIn(
     email: email.trim().toLowerCase(),
     password: password,
-    allowedRoles: const {UserRole.lecturer, UserRole.superAdmin},
+    allowedRoles: const {UserRole.lecturer, UserRole.admin, UserRole.superAdmin},
   );
 
   Future<AuthUser> _signIn({

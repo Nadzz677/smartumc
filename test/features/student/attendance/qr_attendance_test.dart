@@ -61,6 +61,11 @@ class _StubAttendanceRepository implements AttendanceRepository {
   );
 
   @override
+  Future<StudentAttendanceHistoryResult> getStudentAttendanceHistory({
+    String? semesterId,
+  }) async => const StudentAttendanceHistoryResult.empty();
+
+  @override
   Future<AttendanceSubmissionResult> submitQrAttendance({
     required String rawQrToken,
     PhysicalLocationEvidence? locationEvidence,

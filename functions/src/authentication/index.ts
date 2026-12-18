@@ -2,6 +2,7 @@ import { UserRecord } from 'firebase-admin/auth';
 import { UserRole, requireUserRole } from '../authorization';
 
 const STUDENT_MATRIC_PATTERN = /^[a-z0-9][a-z0-9-]{3,19}$/;
+const STAFF_ID_PATTERN = /^[a-z0-9][a-z0-9-]{2,19}$/;
 const SYNTHETIC_EMAIL_PATTERN = /^[^@\s]+@(?:[a-z0-9-]+\.)*smartumc\.invalid$/i;
 
 export function normalizeMatricNumber(value: unknown): string {
@@ -15,6 +16,19 @@ export function normalizeMatricNumber(value: unknown): string {
 
 export function studentEmailAlias(matricNumber: unknown): string {
   return `${normalizeMatricNumber(matricNumber)}@students.smartumc.invalid`;
+}
+
+export function normalizeStaffId(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Enter a valid staff ID.');
+  const normalized = value.trim().toLowerCase();
+  if (!STAFF_ID_PATTERN.test(normalized)) {
+    throw new Error('Enter a valid staff ID.');
+  }
+  return normalized;
+}
+
+export function staffEmailAlias(staffId: unknown): string {
+  return `${normalizeStaffId(staffId)}@staff.smartumc.invalid`;
 }
 
 export interface ProvisionSyntheticUserRequest {

@@ -35,7 +35,18 @@ void main() {
 
 Future<({AuthService authService, AcademicRepository academicRepository})>
 _initializeBackend() async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final baseOptions = DefaultFirebaseOptions.currentPlatform;
+  final options = _useFirebaseEmulators
+      ? FirebaseOptions(
+          apiKey: baseOptions.apiKey,
+          appId: baseOptions.appId,
+          messagingSenderId: baseOptions.messagingSenderId,
+          projectId: 'demo-smartumc',
+          authDomain: baseOptions.authDomain,
+          storageBucket: baseOptions.storageBucket,
+        )
+      : baseOptions;
+  await Firebase.initializeApp(options: options);
 
   if (_useFirebaseEmulators) {
     if (!kDebugMode) {

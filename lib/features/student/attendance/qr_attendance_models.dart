@@ -171,3 +171,74 @@ class AttendanceSubmissionException implements Exception {
   @override
   String toString() => 'AttendanceSubmissionException($code): $message';
 }
+
+class StudentAttendanceHistorySummary {
+  const StudentAttendanceHistorySummary({
+    required this.verifiedCount,
+    required this.unverifiedCount,
+    required this.missingCount,
+  });
+
+  final int verifiedCount;
+  final int unverifiedCount;
+  final int missingCount;
+}
+
+class StudentAttendanceHistoryRecord {
+  const StudentAttendanceHistoryRecord({
+    required this.sessionId,
+    required this.courseName,
+    required this.classDate,
+    required this.startTime,
+    required this.endTime,
+    required this.venue,
+    required this.submissionStatus,
+    this.courseCode,
+    this.displayIndicator,
+    this.scanAt,
+  });
+
+  final String sessionId;
+  final String? courseCode;
+  final String courseName;
+  final String classDate;
+  final String startTime;
+  final String endTime;
+  final String venue;
+  final String submissionStatus;
+  final String? displayIndicator;
+  final String? scanAt;
+
+  factory StudentAttendanceHistoryRecord.fromMap(Map<String, dynamic> map) {
+    return StudentAttendanceHistoryRecord(
+      sessionId: (map['sessionId'] as String?) ?? '',
+      courseCode: map['courseCode'] as String?,
+      courseName: (map['courseName'] as String?) ?? 'Course',
+      classDate: (map['classDate'] as String?) ?? '',
+      startTime: (map['startTime'] as String?) ?? '',
+      endTime: (map['endTime'] as String?) ?? '',
+      venue: (map['venue'] as String?) ?? '',
+      submissionStatus: (map['submissionStatus'] as String?) ?? 'submitted',
+      displayIndicator: map['displayIndicator'] as String?,
+      scanAt: map['scanAt'] as String?,
+    );
+  }
+}
+
+class StudentAttendanceHistoryResult {
+  const StudentAttendanceHistoryResult({
+    required this.summary,
+    required this.records,
+  });
+
+  const StudentAttendanceHistoryResult.empty()
+    : summary = const StudentAttendanceHistorySummary(
+        verifiedCount: 0,
+        unverifiedCount: 0,
+        missingCount: 0,
+      ),
+      records = const [];
+
+  final StudentAttendanceHistorySummary summary;
+  final List<StudentAttendanceHistoryRecord> records;
+}

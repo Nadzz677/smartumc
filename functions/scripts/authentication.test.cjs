@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {
   normalizeMatricNumber,
   studentEmailAlias,
+  normalizeStaffId,
+  staffEmailAlias,
   provisionSyntheticUser,
 } = require('../lib/authentication');
 const { parseUserRole, requireUserRole } = require('../lib/authorization');
@@ -12,12 +14,20 @@ test('normalizes matric input and creates the internal email alias', () => {
   assert.equal(studentEmailAlias('DIT2026001'), 'dit2026001@students.smartumc.invalid');
 });
 
+test('normalizes staff ID input and creates the internal staff email alias', () => {
+  assert.equal(normalizeStaffId(' UMC-L1021 '), 'umc-l1021');
+  assert.equal(staffEmailAlias('L001'), 'l001@staff.smartumc.invalid');
+  for (const bad of ['', 'a', 'bad/id', 'staff@usas.edu.my', 'bad id']) {
+    assert.throws(() => normalizeStaffId(bad));
+  }
+});
+
 test('rejects malformed matric input and unapproved role claims', () => {
   for (const matric of ['', 'dit 2026001', 'student@example.com', '!invalid']) {
     assert.throws(() => normalizeMatricNumber(matric));
   }
   assert.equal(parseUserRole(undefined), null);
-  assert.equal(parseUserRole('admin'), null);
+  assert.equal(parseUserRole('admin'), 'admin');
   assert.throws(() => requireUserRole('superadmin'));
 });
 

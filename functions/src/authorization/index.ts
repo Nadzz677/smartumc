@@ -1,4 +1,4 @@
-export const USER_ROLES = ['student', 'lecturer', 'super_admin'] as const;
+export const USER_ROLES = ['student', 'lecturer', 'admin', 'super_admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export function parseUserRole(value: unknown): UserRole | null {

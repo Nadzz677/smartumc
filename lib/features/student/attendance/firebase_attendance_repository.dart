@@ -6,6 +6,23 @@ import 'qr_attendance_models.dart';
 typedef SubmitAttendanceCallable =
     Future<Map<String, dynamic>> Function(Map<String, dynamic> payload);
 
+typedef HistoryAttendanceCallable =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> payload);
+
+Future<Map<String, dynamic>> _defaultHistoryCallable(
+  Map<String, dynamic> payload,
+) async {
+  final callable = FirebaseFunctions.instance.httpsCallable(
+    'getStudentAttendanceHistory',
+  );
+  final response = await callable.call<dynamic>(payload);
+  final data = response.data;
+  if (data is Map) {
+    return Map<String, dynamic>.from(data);
+  }
+  return <String, dynamic>{};
+}
+
 Future<Map<String, dynamic>> _defaultSubmitCallable(
   Map<String, dynamic> payload,
 ) async {
@@ -22,10 +39,50 @@ Future<Map<String, dynamic>> _defaultSubmitCallable(
 }
 
 class FirebaseAttendanceRepository implements AttendanceRepository {
-  FirebaseAttendanceRepository({SubmitAttendanceCallable? submitCallable})
-    : _submitCallable = submitCallable ?? _defaultSubmitCallable;
+  FirebaseAttendanceRepository({
+    SubmitAttendanceCallable? submitCallable,
+    HistoryAttendanceCallable? historyCallable,
+  }) : _submitCallable = submitCallable ?? _defaultSubmitCallable,
+       _historyCallable = historyCallable ?? _defaultHistoryCallable;
 
   final SubmitAttendanceCallable _submitCallable;
+  final HistoryAttendanceCallable _historyCallable;
+
+  @override
+  Future<StudentAttendanceHistoryResult> getStudentAttendanceHistory({
+    String? semesterId,
+  }) async {
+    try {
+      final data = await _historyCallable({
+        if (semesterId != null && semesterId.isNotEmpty)
+          'semesterId': semesterId,
+      });
+      final summaryRaw = data['summary'] is Map
+          ? Map<String, dynamic>.from(data['summary'] as Map)
+          : <String, dynamic>{};
+      final recordsRaw = data['records'] is List
+          ? (data['records'] as List)
+                .whereType<Map>()
+                .map(
+                  (m) => StudentAttendanceHistoryRecord.fromMap(
+                    Map<String, dynamic>.from(m),
+                  ),
+                )
+                .toList()
+          : <StudentAttendanceHistoryRecord>[];
+      return StudentAttendanceHistoryResult(
+        summary: StudentAttendanceHistorySummary(
+          verifiedCount: (summaryRaw['verifiedCount'] as num?)?.toInt() ?? 0,
+          unverifiedCount:
+              (summaryRaw['unverifiedCount'] as num?)?.toInt() ?? 0,
+          missingCount: (summaryRaw['missingCount'] as num?)?.toInt() ?? 0,
+        ),
+        records: recordsRaw,
+      );
+    } on FirebaseFunctionsException catch (error) {
+      throw _mapException(error);
+    }
+  }
 
   @override
   Future<AttendanceSubmissionResult> submitQrAttendance({

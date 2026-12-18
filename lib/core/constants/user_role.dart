@@ -12,6 +12,7 @@
 enum UserRole {
   student('student'),
   lecturer('lecturer'),
+  admin('admin'),
   superAdmin('super_admin');
 
   final String value;
@@ -53,6 +54,6 @@ enum UserRole {
 
   bool get isStudent => this == UserRole.student;
   bool get isLecturer => this == UserRole.lecturer;
-  bool get isAdmin => this == UserRole.superAdmin;
+  bool get isAdmin => this == UserRole.admin || this == UserRole.superAdmin;
   bool get isSuperAdmin => this == UserRole.superAdmin;
 }

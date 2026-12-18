@@ -98,6 +98,11 @@ class _FakeLocationService implements AttendanceLocationService {
 
 class _FakeAttendanceRepository implements AttendanceRepository {
   @override
+  Future<StudentAttendanceHistoryResult> getStudentAttendanceHistory({
+    String? semesterId,
+  }) async => const StudentAttendanceHistoryResult.empty();
+
+  @override
   Future<AttendanceSubmissionResult> submitQrAttendance({
     required String rawQrToken,
     PhysicalLocationEvidence? locationEvidence,
@@ -167,13 +172,17 @@ void main() {
     );
     repository.controller.add(Authenticated(repository.user!));
     await tester.pump();
-    expect(find.text('Lecturer experience'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lecturer-web-app')), findsOneWidget);
     await repository.controller.close();
   });
 
-  testWidgets('does not expose a Super Admin dashboard in Mission 09', (
+  testWidgets('routes Super Admin role to SuperAdminWebApplication in Phase 4B', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final repository = _FakeAuthRepository();
     final service = AuthService(repository: repository);
     await tester.pumpWidget(
@@ -189,11 +198,7 @@ void main() {
     repository.controller.add(Authenticated(repository.user!));
     await tester.pump();
 
-    expect(
-      find.text('Super Admin tools are not included in Mission 09.'),
-      findsOneWidget,
-    );
-    expect(find.text('Super Admin experience'), findsNothing);
+    expect(find.byKey(const ValueKey('super-admin-web-app')), findsOneWidget);
     await repository.controller.close();
   });
 
@@ -255,7 +260,7 @@ void main() {
     await tester.ensureVisible(find.text('Attendance History'));
     await tester.tap(find.text('Attendance History'));
     await tester.pumpAndSettle();
-    expect(find.text('Attendance history unavailable'), findsOneWidget);
+    expect(find.text('No attendance records yet'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('student-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('student-tab-events')));

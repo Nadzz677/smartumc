@@ -119,7 +119,9 @@ class _StudentApplicationState extends State<StudentApplication> {
       ),
       StudentRoutes.academicProgress => const AcademicProgressScreen(),
       StudentRoutes.academicCalendar => const AcademicCalendarScreen(),
-      StudentRoutes.attendanceHistory => const AttendanceHistoryScreen(),
+      StudentRoutes.attendanceHistory => AttendanceHistoryScreen(
+        repository: widget.attendanceRepository,
+      ),
       StudentRoutes.qrScanner => QrScannerScreen(
         attendanceRepository: widget.attendanceRepository,
         locationService: widget.locationService,

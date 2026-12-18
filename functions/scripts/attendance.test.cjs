@@ -6,6 +6,7 @@ const {
   buildLocationEvidence,
   createQrToken,
   indicatorForSubmission,
+  summarizeStudentAttendanceHistory,
   validateOccurrence,
   validateQrToken,
 } = require('../lib/attendance/domain');
@@ -104,4 +105,93 @@ test('online attendance omits physical location and never maps missing GPS to a 
   assert.equal(evidence.source, 'not_applicable');
   assert.equal(indicatorForSubmission('online', evidence), null);
   assert.throws(() => buildLocationEvidence('online', { status: 'captured' }, 2_000), /does not accept/);
+});
+
+test('summarizes student attendance history with green, yellow, and closed-without-scan red entries without leaking GPS or token digests', () => {
+  const enrolledSessions = [
+    {
+      sessionId: 'sess-green',
+      courseOfferingId: 'off-1',
+      courseCode: 'KOM4263',
+      courseName: 'Pengaturcaraan Web',
+      semesterId: 'DIT-2026-2027-S1',
+      groupId: 'G01',
+      attendanceMode: 'physical',
+      status: 'closed',
+      classDate: '2026-10-13',
+      startTime: '09:00',
+      endTime: '10:00',
+      venue: 'Makmal Komputer 2',
+    },
+    {
+      sessionId: 'sess-yellow',
+      courseOfferingId: 'off-1',
+      courseCode: 'KOM4263',
+      courseName: 'Pengaturcaraan Web',
+      semesterId: 'DIT-2026-2027-S1',
+      groupId: 'G01',
+      attendanceMode: 'physical',
+      status: 'open',
+      classDate: '2026-10-14',
+      startTime: '09:00',
+      endTime: '10:00',
+      venue: 'Makmal Komputer 2',
+    },
+    {
+      sessionId: 'sess-red',
+      courseOfferingId: 'off-1',
+      courseCode: 'KOM4263',
+      courseName: 'Pengaturcaraan Web',
+      semesterId: 'DIT-2026-2027-S1',
+      groupId: 'G01',
+      attendanceMode: 'physical',
+      status: 'closed',
+      classDate: '2026-10-15',
+      startTime: '09:00',
+      endTime: '10:00',
+      venue: 'Makmal Komputer 2',
+    },
+    {
+      sessionId: 'sess-open-pending',
+      courseOfferingId: 'off-1',
+      courseCode: 'KOM4263',
+      courseName: 'Pengaturcaraan Web',
+      semesterId: 'DIT-2026-2027-S1',
+      groupId: 'G01',
+      attendanceMode: 'physical',
+      status: 'open',
+      classDate: '2026-10-16',
+      startTime: '09:00',
+      endTime: '10:00',
+      venue: 'Makmal Komputer 2',
+    },
+  ];
+  const records = [
+    {
+      sessionId: 'sess-green',
+      displayIndicator: 'green',
+      submissionStatus: 'submitted',
+      scanAt: '2026-10-13T09:05:00.000Z',
+      qrTokenDigest: 'secret-digest-should-not-leak',
+      locationEvidence: { status: 'captured', latitude: 3.15, longitude: 101.71 },
+      lecturerJudgementStatus: 'pending',
+    },
+    {
+      sessionId: 'sess-yellow',
+      displayIndicator: 'yellow',
+      submissionStatus: 'submitted',
+      scanAt: '2026-10-14T09:04:00.000Z',
+      lecturerJudgementStatus: 'pending',
+    },
+  ];
+
+  const result = summarizeStudentAttendanceHistory(enrolledSessions, records);
+  assert.deepEqual(result.summary, { verifiedCount: 1, unverifiedCount: 1, missingCount: 1 });
+  assert.equal(result.records.length, 3);
+  assert.equal(result.records[0].sessionId, 'sess-red');
+  assert.equal(result.records[0].displayIndicator, 'red');
+  assert.equal(result.records[0].submissionStatus, 'not_submitted');
+  assert.equal(result.records[2].sessionId, 'sess-green');
+  assert.equal('locationEvidence' in result.records[2], false);
+  assert.equal('qrTokenDigest' in result.records[2], false);
 });
