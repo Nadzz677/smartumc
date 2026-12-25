@@ -130,128 +130,186 @@ class _WebPortalLoginScreenState extends State<WebPortalLoginScreen> {
   }
 
   Widget _buildBrandPanel({required bool compact}) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 24 : 48,
-        vertical: compact ? 32 : 48,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2B7CE9), Color(0xFF1A6EBF), Color(0xFF144B96)],
+    return ClipRect(
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF2B75E8),
+              Color(0xFF1E54B7),
+              Color(0xFF153A8A),
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: compact
-            ? MainAxisAlignment.start
-            : MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const SmartUmcAppIcon(size: 48, borderRadius: 12),
-              const SizedBox(width: 14),
-              const Column(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _LoginGridPainter()),
+            ),
+            Positioned(
+              top: -80,
+              right: -70,
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.white.withValues(alpha: 0.06),
+                  border: Border.all(
+                    color: AppColors.white.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: -28,
+              bottom: compact ? 20 : 185,
+              child: Transform.rotate(
+                angle: -0.22,
+                child: Container(
+                  width: 220,
+                  height: 170,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    color: AppColors.white.withValues(alpha: 0.055),
+                    border: Border.all(
+                      color: AppColors.white.withValues(alpha: 0.10),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -60,
+              bottom: -65,
+              child: Container(
+                width: 210,
+                height: 210,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.white.withValues(alpha: 0.055),
+                  border: Border.all(
+                    color: AppColors.white.withValues(alpha: 0.09),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 24 : 48,
+                vertical: compact ? 32 : 44,
+              ),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'SmartUMC',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+                  Row(
+                    children: [
+                      const SmartUmcAppIcon(size: 48, borderRadius: 12),
+                      const SizedBox(width: 14),
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'SmartUMC',
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Universiti Sultan Azlan Shah',
+                            style: TextStyle(
+                              color: Color(0xFFDCEBFF),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (compact) const SizedBox(height: 24) else const Spacer(flex: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                  ),
-                  Text(
-                    'Universiti Sultan Azlan Shah',
-                    style: TextStyle(color: Color(0xFFDCEBFF), fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          SizedBox(height: compact ? 24 : 40),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: AppColors.white.withValues(alpha: 0.28),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.verified_user_outlined,
-                      color: AppColors.white,
-                      size: 14,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'ADMINISTRATION PORTAL',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
+                    decoration: BoxDecoration(
+                      color: AppColors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppColors.white.withValues(alpha: 0.28),
                       ),
                     ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          color: AppColors.white,
+                          size: 14,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'ADMINISTRATION PORTAL',
+                          style: TextStyle(
+                            color: AppColors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Welcome to SmartUMC',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Unified Campus Administration & Academic Management Portal for Universiti Sultan Azlan Shah.',
+                    style: TextStyle(
+                      color: Color(0xFFE2EEFF),
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const Spacer(flex: 3),
+                    const _PortalHighlightCard(
+                      icon: Icons.admin_panel_settings_outlined,
+                      title: 'Secure Role-Based Access',
+                      subtitle: 'Separate workspaces for Admins and Lecturers.',
+                    ),
+                    const SizedBox(height: 12),
+                    const _PortalHighlightCard(
+                      icon: Icons.qr_code_2_outlined,
+                      title: 'Real-Time Attendance & Scheduling',
+                      subtitle: 'Live QR attendance sessions and timetable updates.',
+                    ),
+                    const SizedBox(height: 12),
+                    const _PortalHighlightCard(
+                      icon: Icons.storage_outlined,
+                      title: 'Centralized Academic Records',
+                      subtitle: 'Students, courses, and results in one place.',
+                    ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'Welcome to SmartUMC',
-                style: TextStyle(
-                  color: AppColors.white,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Unified Campus Administration & Academic Management Portal for Universiti Sultan Azlan Shah.',
-                style: TextStyle(
-                  color: Color(0xFFE2EEFF),
-                  fontSize: 15,
-                  height: 1.5,
-                ),
-              ),
-              if (!compact) ...[
-                const SizedBox(height: 36),
-                const _PortalHighlightCard(
-                  icon: Icons.admin_panel_settings_outlined,
-                  title: 'Secure Role-Based Access',
-                  subtitle: 'Separate workspaces for Super Admins and Lecturers.',
-                ),
-                const SizedBox(height: 14),
-                const _PortalHighlightCard(
-                  icon: Icons.qr_code_2_outlined,
-                  title: 'Real-Time Attendance & Scheduling',
-                  subtitle: 'Live QR attendance sessions and timetable updates.',
-                ),
-                const SizedBox(height: 14),
-                const _PortalHighlightCard(
-                  icon: Icons.storage_outlined,
-                  title: 'Centralized Academic Records',
-                  subtitle: 'Students, courses, and results in one place.',
-                ),
-              ],
-            ],
-          ),
-          if (!compact) const SizedBox(height: 16),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -260,8 +318,7 @@ class _WebPortalLoginScreenState extends State<WebPortalLoginScreen> {
     final isAdmin = _selectedRole == WebPortalRoleTab.superAdmin;
     final identifierLabel =
         isAdmin ? 'Admin ID or Email' : 'Staff ID or University Email';
-    final identifierHint =
-        isAdmin ? 'e.g., Nadzz67 or admin@staff.smartumc.invalid' : 'e.g., L001 or lecturer@staff.smartumc.invalid';
+    const identifierHint = 'Enter your ID/Email';
     final ctaLabel = isAdmin ? 'Sign In as Admin' : 'Sign In as Lecturer';
 
     return Form(
@@ -599,4 +656,23 @@ class _PortalHighlightCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LoginGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.05)
+      ..strokeWidth = 1;
+    const step = 44.0;
+    for (double x = 0; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = 0; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

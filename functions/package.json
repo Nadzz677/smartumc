@@ -9,9 +9,10 @@
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",
+    "start:api": "npm run build && node lib/server.js",
     "validate": "npm run build",
     "test:rules": "node scripts/verify-firestore-rules.mjs",
-    "test": "npm run build && node --test scripts/authentication.test.cjs scripts/academics.test.cjs scripts/attendance.test.cjs scripts/admin.test.cjs",
+    "test": "npm run build && node --test scripts/authentication.test.cjs scripts/academics.test.cjs scripts/attendance.test.cjs scripts/admin.test.cjs scripts/server.test.cjs",
     "test:emulator": "npm run build && node --test scripts/auth-emulator.test.cjs scripts/academic-emulator.test.cjs scripts/attendance-emulator.test.cjs scripts/admin-emulator.test.cjs",
     "provision:demo-user": "node scripts/provision-demo-user.cjs",
     "seed:academic-demo": "node scripts/seed-academic-demo.cjs"

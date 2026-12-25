@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../../core/firebase/smartumc_callable.dart';
 import 'lecturer_attendance_models.dart';
 
 abstract interface class LecturerAttendanceRepository {
@@ -28,7 +29,7 @@ class FirebaseLecturerAttendanceRepository
       _functionsOverride ?? FirebaseFunctions.instance;
 
   Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> data) async {
-    final callable = _functions.httpsCallable(name);
+    final callable = smartUmcCallable(_functions, name);
     final result = await callable.call<dynamic>(data);
     if (result.data is Map) {
       return Map<String, dynamic>.from(result.data as Map);

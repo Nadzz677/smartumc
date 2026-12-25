@@ -1,0 +1,14 @@
+{
+  "name": "smartumc",
+  "private": true,
+  "description": "SmartUMC Flutter Web Portal & Real-Firebase Spark Backend",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm --prefix functions run start:api",
+    "dev:web": "flutter run -d chrome --dart-define=SMARTUMC_API_BASE_URL=http://127.0.0.1:8787",
+    "dev:emulators": "flutter run -d chrome --dart-define=SMARTUMC_USE_FIREBASE_EMULATORS=true",
+    "build:web": "flutter build web --release",
+    "test:functions": "npm --prefix functions test",
+    "deploy:rules": "firebase deploy --only firestore:rules --project smartumc-2cdc4"
+  }
+}

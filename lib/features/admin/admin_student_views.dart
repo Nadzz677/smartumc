@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/design_system/app_colors.dart';
+import '../../core/media/web_file_picker.dart';
 import 'admin_models.dart';
 import 'admin_repository.dart';
 
@@ -154,6 +155,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
   String _academicStatus = 'enrolled';
   String _accountStatus = 'active';
   String? _semesterId;
+  String? _avatarDataUrl;
   bool _saving = false;
   String? _error;
 
@@ -207,6 +209,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
         'currentSemesterId': _semesterId,
         'sponsor': _sponsorCtrl.text.trim(),
         'status': _accountStatus,
+        if (_avatarDataUrl != null) 'avatarDataUrl': _avatarDataUrl,
         'guardian': {
           'name': _guardianNameCtrl.text.trim(),
           'relationship': _guardianRelCtrl.text.trim(),
@@ -286,6 +289,22 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                       const Text(
                         'A. Student Information',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 14),
+                      _AdminAvatarPickerRow(
+                        displayName: _nameCtrl.text.trim().isEmpty
+                            ? 'S'
+                            : _nameCtrl.text.trim(),
+                        avatarDataUrl: _avatarDataUrl,
+                        onPick: () async {
+                          final picked = await pickWebAvatarDataUrl();
+                          if (picked != null && mounted) {
+                            setState(() => _avatarDataUrl = picked);
+                          }
+                        },
+                        onClear: _avatarDataUrl == null
+                            ? null
+                            : () => setState(() => _avatarDataUrl = null),
                       ),
                       const SizedBox(height: 14),
                       _field(
@@ -595,6 +614,29 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
     await _load();
   }
 
+  Future<void> _uploadAvatar() async {
+    final student = _detail?.student;
+    if (student == null) return;
+    final picked = await pickWebAvatarDataUrl();
+    if (picked == null || !mounted) return;
+    try {
+      await widget.repository.updateStudentProfile({
+        'studentUid': student.uid,
+        'avatarDataUrl': picked,
+      });
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Student profile photo updated.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update photo: $e')),
+      );
+    }
+  }
+
   Future<void> _editProfile() async {
     final student = _detail?.student;
     if (student == null) return;
@@ -602,49 +644,75 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
     final phoneCtrl = TextEditingController(text: student.phone ?? '');
     final emailCtrl = TextEditingController(text: student.contactEmail ?? '');
     final sponsorCtrl = TextEditingController(text: student.sponsor ?? '');
+    var avatarDataUrl = student.avatarDataUrl;
+    var avatarChanged = false;
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Student Profile'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Contact Email'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                decoration: const InputDecoration(labelText: 'Phone Number'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: sponsorCtrl,
-                decoration: const InputDecoration(labelText: 'Sponsor'),
-              ),
-            ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Edit Student Profile'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _AdminAvatarPickerRow(
+                  displayName: nameCtrl.text.trim().isEmpty
+                      ? student.displayName
+                      : nameCtrl.text.trim(),
+                  avatarDataUrl: avatarDataUrl,
+                  onPick: () async {
+                    final picked = await pickWebAvatarDataUrl();
+                    if (picked != null) {
+                      setLocal(() {
+                        avatarDataUrl = picked;
+                        avatarChanged = true;
+                      });
+                    }
+                  },
+                  onClear: avatarDataUrl == null
+                      ? null
+                      : () => setLocal(() {
+                          avatarDataUrl = null;
+                          avatarChanged = true;
+                        }),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: emailCtrl,
+                  decoration: const InputDecoration(labelText: 'Contact Email'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: sponsorCtrl,
+                  decoration: const InputDecoration(labelText: 'Sponsor'),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: adminPrimaryButtonStyle(),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save Changes'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: adminPrimaryButtonStyle(),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save Changes'),
-          ),
-        ],
       ),
     );
 
@@ -655,6 +723,7 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
         'contactEmail': emailCtrl.text.trim(),
         'phone': phoneCtrl.text.trim(),
         'sponsor': sponsorCtrl.text.trim(),
+        if (avatarChanged) 'avatarDataUrl': avatarDataUrl,
       });
       await _load();
     }
@@ -694,6 +763,12 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
             ),
             Row(
               children: [
+                OutlinedButton.icon(
+                  onPressed: _uploadAvatar,
+                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                  label: const Text('Upload Photo'),
+                ),
+                const SizedBox(width: 10),
                 OutlinedButton(
                   onPressed: _toggleStatus,
                   child: Text(
@@ -717,19 +792,10 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
         adminSurfaceCard(
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: const Color(0xFFEFF6FF),
-                child: Text(
-                  student.displayName.isNotEmpty
-                      ? student.displayName[0].toUpperCase()
-                      : 'S',
-                  style: const TextStyle(
-                    color: kAdminPrimaryBlue,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              _AdminStudentAvatar(
+                displayName: student.displayName,
+                avatarDataUrl: student.avatarDataUrl,
+                radius: 28,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -850,6 +916,114 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminStudentAvatar extends StatelessWidget {
+  const _AdminStudentAvatar({
+    required this.displayName,
+    required this.avatarDataUrl,
+    this.radius = 28,
+  });
+
+  final String displayName;
+  final String? avatarDataUrl;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = decodeBase64OrDataUrl(avatarDataUrl);
+    if (bytes != null) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFFEFF6FF),
+        backgroundImage: MemoryImage(bytes),
+      );
+    }
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0xFFEFF6FF),
+      child: Text(
+        displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S',
+        style: TextStyle(
+          color: kAdminPrimaryBlue,
+          fontSize: radius * 0.72,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminAvatarPickerRow extends StatelessWidget {
+  const _AdminAvatarPickerRow({
+    required this.displayName,
+    required this.avatarDataUrl,
+    required this.onPick,
+    this.onClear,
+  });
+
+  final String displayName;
+  final String? avatarDataUrl;
+  final VoidCallback onPick;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          _AdminStudentAvatar(
+            displayName: displayName,
+            avatarDataUrl: avatarDataUrl,
+            radius: 26,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Student Profile Photo',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  avatarDataUrl != null
+                      ? 'Photo attached (auto-resized 256x256 JPEG)'
+                      : 'Optional JPG, PNG, or WebP circular avatar',
+                  style: const TextStyle(color: AppColors.slate, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: onPick,
+            icon: const Icon(Icons.upload_outlined, size: 16),
+            label: Text(avatarDataUrl != null ? 'Change' : 'Upload'),
+          ),
+          if (onClear != null) ...[
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'Remove photo',
+              onPressed: onClear,
+              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
+            ),
+          ],
         ],
       ),
     );

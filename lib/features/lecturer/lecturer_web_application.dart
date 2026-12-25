@@ -6,18 +6,22 @@ import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/widgets/smart_umc_app_icon.dart';
-import '../admin/admin_student_views.dart';
 import 'lecturer_attendance_models.dart';
 import 'lecturer_attendance_repository.dart';
+import 'lecturer_views.dart';
+import 'lecturer_widgets.dart';
 
-/// Lecturer Web Attendance Dashboard matching PDF Page 5.
-/// Dynamic 60s QR canvas rendering is wired in Stage 4C per lecturer sequence.
+/// Lecturer Web Portal matching the Figma designs:
+/// Dashboard Overview, Attendance, My Courses, QR Session Details,
+/// Class Schedule, and My Profile.
+/// Dynamic 60s QR canvas rendering connects in Stage 4C.
 class LecturerWebApplication extends StatefulWidget {
   const LecturerWebApplication({
     required this.user,
     required this.authService,
     required this.academicRepository,
     this.attendanceRepository,
+    this.initialSection = 0,
     super.key,
   });
 
@@ -25,79 +29,168 @@ class LecturerWebApplication extends StatefulWidget {
   final AuthService authService;
   final AcademicRepository academicRepository;
   final LecturerAttendanceRepository? attendanceRepository;
+  final int initialSection;
 
   @override
   State<LecturerWebApplication> createState() => _LecturerWebApplicationState();
 }
 
 class _LecturerWebApplicationState extends State<LecturerWebApplication> {
+  static const _navItems = <(String, IconData)>[
+    ('Dashboard Overview', Icons.grid_view_rounded),
+    ('Attendance', Icons.qr_code_2_outlined),
+    ('My Courses', Icons.menu_book_outlined),
+    ('QR Session Details', Icons.qr_code_scanner_outlined),
+    ('Class Schedule', Icons.calendar_today_outlined),
+    ('My Profile', Icons.person_outline),
+  ];
+
   late final LecturerAttendanceRepository _attendanceRepo =
       widget.attendanceRepository ?? FirebaseLecturerAttendanceRepository();
 
+  late int _selectedSection = widget.initialSection.clamp(
+    0,
+    _navItems.length - 1,
+  );
+
   List<CourseOffering> _offerings = const [];
   CourseOffering? _selectedOffering;
-  List<LecturerSessionSummary> _sessions = const [];
+  List<LecturerSessionSummary> _allSessions = const [];
+  List<LecturerSessionSummary> _offeringSessions = const [];
   LecturerSessionSummary? _selectedSession;
-  LecturerSessionAttendanceDetail? _attendanceDetail;
+  final Map<String, LecturerSessionAttendanceDetail> _rosterCache = {};
 
-  final _searchCtrl = TextEditingController();
-  String _statusFilter = 'all';
   bool _loading = true;
+  bool _refreshing = false;
   bool _busy = false;
   String? _error;
+
+  // Session default preferences (local to this browser session).
+  bool _defaultDynamicQr = true;
+  bool _defaultRequireLocation = true;
+  int _defaultSessionMinutes = 15;
+  bool _notifyUnverifiedScans = true;
+  bool _weeklySummary = false;
 
   @override
   void initState() {
     super.initState();
-    _loadOfferings();
+    _loadOfferingsAndSessions();
   }
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadOfferings() async {
+  Future<void> _loadOfferingsAndSessions() async {
+    final hasData = _offerings.isNotEmpty;
     setState(() {
-      _loading = true;
+      _loading = !hasData;
+      _refreshing = hasData;
       _error = null;
     });
     try {
       final result = await widget.academicRepository.getLecturerOfferings();
       if (!mounted) return;
       final offerings = result.value ?? const <CourseOffering>[];
+      final activeOffering = _selectedOffering != null &&
+              offerings.any((o) => o.id == _selectedOffering!.id)
+          ? offerings.firstWhere((o) => o.id == _selectedOffering!.id)
+          : (offerings.isNotEmpty ? offerings.first : null);
+
       setState(() {
         _offerings = offerings;
-        _selectedOffering = offerings.isNotEmpty ? offerings.first : null;
+        _selectedOffering = activeOffering;
         _loading = false;
       });
-      if (_selectedOffering != null) {
-        await _loadSessionsForOffering(_selectedOffering!.id);
+
+      if (offerings.isEmpty) {
+        setState(() {
+          _allSessions = const [];
+          _offeringSessions = const [];
+          _selectedSession = null;
+          _refreshing = false;
+        });
+        return;
+      }
+
+      // Fetch sessions for all assigned offerings in parallel.
+      final sessionLists = await Future.wait(
+        offerings.map(
+          (o) => _attendanceRepo
+              .listSessions(courseOfferingId: o.id)
+              .catchError((_) => const <LecturerSessionSummary>[]),
+        ),
+      );
+      if (!mounted) return;
+
+      final combined = <LecturerSessionSummary>[
+        for (final list in sessionLists) ...list,
+      ]..sort((a, b) => b.classDate.compareTo(a.classDate));
+
+      final selectedSessions = activeOffering != null
+          ? combined
+                .where((s) => s.courseOfferingId == activeOffering.id)
+                .toList()
+          : const <LecturerSessionSummary>[];
+
+      final activeSession = _selectedSession != null &&
+              selectedSessions.any(
+                (s) => s.sessionId == _selectedSession!.sessionId,
+              )
+          ? selectedSessions.firstWhere(
+              (s) => s.sessionId == _selectedSession!.sessionId,
+            )
+          : (selectedSessions.isNotEmpty ? selectedSessions.first : null);
+
+      setState(() {
+        _allSessions = combined;
+        _offeringSessions = selectedSessions;
+        _selectedSession = activeSession;
+        _refreshing = false;
+      });
+
+      if (activeSession != null) {
+        await _loadSessionRoster(activeSession.sessionId);
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Unable to load assigned course offerings: $e';
         _loading = false;
+        _refreshing = false;
       });
     }
   }
 
-  Future<void> _loadSessionsForOffering(String offeringId) async {
+  Future<void> _loadSessionsForOffering(
+    String offeringId, {
+    String? selectSessionId,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final sessions =
-          await _attendanceRepo.listSessions(courseOfferingId: offeringId);
+      final sessions = await _attendanceRepo.listSessions(
+        courseOfferingId: offeringId,
+      );
       if (!mounted) return;
-      final active = sessions.isNotEmpty ? sessions.first : null;
+
+      final others = _allSessions
+          .where((s) => s.courseOfferingId != offeringId)
+          .toList();
+      final merged = [...others, ...sessions]
+        ..sort((a, b) => b.classDate.compareTo(a.classDate));
+
+      LecturerSessionSummary? active;
+      if (selectSessionId != null &&
+          sessions.any((s) => s.sessionId == selectSessionId)) {
+        active = sessions.firstWhere((s) => s.sessionId == selectSessionId);
+      } else if (sessions.isNotEmpty) {
+        active = sessions.first;
+      }
+
       setState(() {
-        _sessions = sessions;
+        _allSessions = merged;
+        _offeringSessions = sessions;
         _selectedSession = active;
-        _attendanceDetail = null;
         _busy = false;
       });
       if (active != null) {
@@ -118,7 +211,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
       final detail = await _attendanceRepo.getSessionAttendance(sessionId);
       if (!mounted) return;
       setState(() {
-        _attendanceDetail = detail;
+        _rosterCache[sessionId] = detail;
         _busy = false;
       });
     } catch (e) {
@@ -148,11 +241,15 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
     return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _createSessionDialog() async {
-    final offering = _selectedOffering;
+  Future<void> _createSessionDialog({
+    CourseOffering? forOffering,
+    bool openQrViewAfter = false,
+  }) async {
+    final offering = forOffering ?? _selectedOffering;
     if (offering == null || offering.schedule.isEmpty) return;
-    var attendanceMode = 'physical';
-    var qrMode = 'dynamic';
+
+    var attendanceMode = _defaultRequireLocation ? 'physical' : 'online';
+    var qrMode = _defaultDynamicQr ? 'dynamic' : 'static';
     var scheduleIndex = 0;
     final dateCtrl = TextEditingController(
       text: _nextDateForWeekday(offering.schedule.first.scheduleDay),
@@ -164,19 +261,23 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         builder: (ctx, setLocal) => AlertDialog(
           title: const Text('Create Attendance Session'),
           content: SizedBox(
-            width: 420,
+            width: 440,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<int>(
                   initialValue: scheduleIndex,
-                  decoration: const InputDecoration(labelText: 'Weekly Class Slot'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Weekly Class Slot',
+                  ),
                   items: [
                     for (var i = 0; i < offering.schedule.length; i++)
                       DropdownMenuItem(
                         value: i,
                         child: Text(
                           '${offering.schedule[i].scheduleDay} · ${offering.schedule[i].startTime}-${offering.schedule[i].endTime} (${offering.schedule[i].venue})',
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
@@ -184,8 +285,9 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                     final idx = v ?? 0;
                     setLocal(() {
                       scheduleIndex = idx;
-                      dateCtrl.text =
-                          _nextDateForWeekday(offering.schedule[idx].scheduleDay);
+                      dateCtrl.text = _nextDateForWeekday(
+                        offering.schedule[idx].scheduleDay,
+                      );
                     });
                   },
                 ),
@@ -193,26 +295,43 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                 TextField(
                   controller: dateCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Class Date (YYYY-MM-DD, must match slot weekday)',
+                    labelText: 'Class Date (YYYY-MM-DD, matches slot weekday)',
                   ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: attendanceMode,
-                  decoration: const InputDecoration(labelText: 'Attendance Mode'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Attendance Mode',
+                  ),
                   items: const [
-                    DropdownMenuItem(value: 'physical', child: Text('Physical Class (GPS evidence)')),
-                    DropdownMenuItem(value: 'online', child: Text('Online Class (No GPS required)')),
+                    DropdownMenuItem(
+                      value: 'physical',
+                      child: Text('Physical Class (GPS evidence)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'online',
+                      child: Text('Online Class (No GPS required)'),
+                    ),
                   ],
-                  onChanged: (v) => setLocal(() => attendanceMode = v ?? 'physical'),
+                  onChanged: (v) =>
+                      setLocal(() => attendanceMode = v ?? 'physical'),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: qrMode,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'QR Mode'),
                   items: const [
-                    DropdownMenuItem(value: 'dynamic', child: Text('Dynamic (rotates every 60s)')),
-                    DropdownMenuItem(value: 'static', child: Text('Static (valid while open)')),
+                    DropdownMenuItem(
+                      value: 'dynamic',
+                      child: Text('Dynamic (rotates every 60s)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'static',
+                      child: Text('Static (valid while open)'),
+                    ),
                   ],
                   onChanged: (v) => setLocal(() => qrMode = v ?? 'dynamic'),
                 ),
@@ -225,7 +344,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              style: adminPrimaryButtonStyle(),
+              style: lecturerPrimaryButtonStyle(),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Create Session'),
             ),
@@ -236,14 +355,22 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
 
     if (ok == true) {
       try {
-        await _attendanceRepo.createSession(
+        final createdId = await _attendanceRepo.createSession(
           courseOfferingId: offering.id,
           attendanceMode: attendanceMode,
           qrMode: qrMode,
           classDate: dateCtrl.text.trim(),
           scheduleIndex: scheduleIndex,
         );
-        await _loadSessionsForOffering(offering.id);
+        if (!mounted) return;
+        setState(() {
+          _selectedOffering = offering;
+          _selectedSection = openQrViewAfter ? 3 : 1;
+        });
+        await _loadSessionsForOffering(
+          offering.id,
+          selectSessionId: createdId.isNotEmpty ? createdId : null,
+        );
       } catch (e) {
         if (mounted) {
           setState(() => _error = 'Failed to create session: $e');
@@ -256,111 +383,360 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   Future<void> _openSelectedSession() async {
     final s = _selectedSession;
     if (s == null) return;
-    await _attendanceRepo.openSession(s.sessionId);
-    if (_selectedOffering != null) {
-      await _loadSessionsForOffering(_selectedOffering!.id);
+    setState(() => _busy = true);
+    try {
+      await _attendanceRepo.openSession(s.sessionId);
+      await _loadSessionsForOffering(
+        s.courseOfferingId,
+        selectSessionId: s.sessionId,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to open session: $e';
+          _busy = false;
+        });
+      }
     }
   }
 
   Future<void> _closeSelectedSession() async {
     final s = _selectedSession;
     if (s == null) return;
-    await _attendanceRepo.closeSession(s.sessionId);
-    if (_selectedOffering != null) {
-      await _loadSessionsForOffering(_selectedOffering!.id);
+    setState(() => _busy = true);
+    try {
+      await _attendanceRepo.closeSession(s.sessionId);
+      await _loadSessionsForOffering(
+        s.courseOfferingId,
+        selectSessionId: s.sessionId,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to close session: $e';
+          _busy = false;
+        });
+      }
     }
+  }
+
+  void _openAttendanceForOffering(CourseOffering offering) {
+    final sessions = _allSessions
+        .where((s) => s.courseOfferingId == offering.id)
+        .toList();
+    setState(() {
+      _selectedOffering = offering;
+      _offeringSessions = sessions;
+      _selectedSession = sessions.isNotEmpty ? sessions.first : null;
+      _selectedSection = 1;
+    });
+    if (sessions.isNotEmpty) {
+      _loadSessionRoster(sessions.first.sessionId);
+    } else {
+      _loadSessionsForOffering(offering.id);
+    }
+  }
+
+  void _openSessionReport(LecturerSessionSummary session) {
+    final off = _offerings.where((o) => o.id == session.courseOfferingId);
+    final offering = off.isNotEmpty ? off.first : _selectedOffering;
+    final sessions = _allSessions
+        .where((s) => s.courseOfferingId == session.courseOfferingId)
+        .toList();
+    setState(() {
+      _selectedOffering = offering;
+      _offeringSessions = sessions;
+      _selectedSession = session;
+      _selectedSection = 1;
+    });
+    _loadSessionRoster(session.sessionId);
   }
 
   @override
   Widget build(BuildContext context) {
+    final sectionTitle = _navItems[_selectedSection].$1;
     final lecturerName = widget.user.displayName?.trim().isNotEmpty == true
         ? widget.user.displayName!
         : 'Lecturer';
 
     return Scaffold(
       key: const ValueKey('lecturer-web-app'),
-      backgroundColor: const Color(0xFFF5F7FA),
-      body: Column(
+      backgroundColor: kLecturerSurfaceBg,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final showSidebar = constraints.maxWidth >= 900;
+          return Row(
+            children: [
+              if (showSidebar) _buildSidebar(),
+              Expanded(
+                child: Column(
+                  children: [
+                    _buildTopBar(sectionTitle, lecturerName, !showSidebar),
+                    if (_refreshing)
+                      const LinearProgressIndicator(
+                        minHeight: 2,
+                        color: kLecturerPrimaryBlue,
+                        backgroundColor: kLecturerBorder,
+                      ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1280),
+                            child: _buildBody(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSidebar() {
+    return Container(
+      width: 260,
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(right: BorderSide(color: kLecturerBorder)),
+      ),
+      child: Column(
         children: [
-          Container(
-            height: 68,
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            decoration: const BoxDecoration(
-              color: AppColors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
             child: Row(
-              children: [
-                const SmartUmcAppIcon(size: 36, borderRadius: 9),
-                const SizedBox(width: 12),
-                const Expanded(
+              children: const [
+                SmartUmcAppIcon(size: 36, borderRadius: 9),
+                SizedBox(width: 12),
+                Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Attendance',
+                        'SmartUMC',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.ink,
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
-                        'Dashboard > Attendance',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AppColors.slate, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: _loadOfferings,
-                  icon: const Icon(Icons.refresh, size: 20),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        lecturerName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Text(
-                        'Lecturer',
+                        'Lecturer Portal',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: AppColors.slate, fontSize: 11),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  key: const ValueKey('lecturer-sign-out'),
-                  onPressed: widget.authService.logout,
-                  icon: const Icon(Icons.logout, size: 16),
-                  label: const Text('Sign Out'),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: kLecturerBorder),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text(
+                    'WORKSPACE',
+                    style: TextStyle(
+                      color: AppColors.slate,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < _navItems.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Material(
+                      color: _selectedSection == i
+                          ? kLecturerPrimaryBlue
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                      child: InkWell(
+                        key: ValueKey('lecturer-nav-$i'),
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _selectedSection = i),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _navItems[i].$2,
+                                size: 18,
+                                color: _selectedSection == i
+                                    ? AppColors.white
+                                    : AppColors.slate,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _navItems[i].$1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _selectedSection == i
+                                        ? AppColors.white
+                                        : AppColors.ink,
+                                    fontSize: 13,
+                                    fontWeight: _selectedSection == i
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: kLecturerBorder),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 18,
+                  color: kLecturerPrimaryBlue,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Lecturer workspace',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'Faculty & class access',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppColors.slate, fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1280),
-                child: _buildBody(),
-              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopBar(String title, String lecturerName, bool compact) {
+    final breadcrumb = _selectedSection == 0
+        ? 'Dashboard'
+        : _selectedSection == 3
+        ? 'Dashboard > Attendance > QR Session Details'
+        : 'Dashboard > $title';
+
+    return Container(
+      height: 68,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 28),
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(bottom: BorderSide(color: kLecturerBorder)),
+      ),
+      child: Row(
+        children: [
+          if (compact) ...[
+            PopupMenuButton<int>(
+              tooltip: 'Navigation',
+              icon: const Icon(Icons.menu),
+              onSelected: (i) => setState(() => _selectedSection = i),
+              itemBuilder: (_) => [
+                for (var i = 0; i < _navItems.length; i++)
+                  PopupMenuItem(value: i, child: Text(_navItems[i].$1)),
+              ],
             ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  breadcrumb,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.slate, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Refresh data',
+            onPressed: _loadOfferingsAndSessions,
+            icon: const Icon(Icons.refresh, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('No new notifications.')),
+              );
+            },
+            icon: const Icon(Icons.notifications_outlined, size: 20),
+          ),
+          const SizedBox(width: 8),
+          if (!compact) ...[
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  lecturerName,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Text(
+                  'Lecturer',
+                  style: TextStyle(color: AppColors.slate, fontSize: 11),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+          ],
+          OutlinedButton.icon(
+            key: const ValueKey('lecturer-sign-out'),
+            onPressed: widget.authService.logout,
+            icon: const Icon(Icons.logout, size: 16),
+            label: const Text('Sign Out'),
           ),
         ],
       ),
@@ -377,312 +753,115 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
       );
     }
 
-    if (_offerings.isEmpty) {
-      return adminSurfaceCard(
-        child: const Text(
-          'No course offerings are assigned to your lecturer account yet. Contact Super Admin to schedule your classes.',
-        ),
-      );
-    }
-
-    final detail = _attendanceDetail;
-    final total = detail?.students.length ?? 0;
-    final verified = detail?.verifiedCount ?? 0;
-    final unverified = detail?.unverifiedCount ?? 0;
-    final noScan = detail?.noScanCount ?? 0;
-
-    final query = _searchCtrl.text.trim().toLowerCase();
-    final filteredStudents = (detail?.students ?? const <LecturerRosterStudent>[])
-        .where((s) {
-          if (_statusFilter == 'green' && s.displayIndicator != 'green') return false;
-          if (_statusFilter == 'yellow' && s.displayIndicator != 'yellow') return false;
-          if (_statusFilter == 'red' &&
-              s.displayIndicator != 'red' &&
-              s.attendanceSubmissionStatus == 'submitted') {
-            return false;
-          }
-          if (query.isEmpty) return true;
-          return s.displayName.toLowerCase().contains(query) ||
-              s.matricNumber.toLowerCase().contains(query);
-        })
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (_error != null) ...[
-          Container(
+    final errorBanner = _error == null
+        ? const SizedBox.shrink()
+        : Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 16),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
+              color: kLecturerRedBg,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(color: kLecturerRedBorder),
             ),
-            child: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C))),
-          ),
-        ],
-        adminSurfaceCard(
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 340,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedOffering?.id,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Assigned Course Offering',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    isDense: true,
-                  ),
-                  items: _offerings
-                      .map(
-                        (o) => DropdownMenuItem(
-                          value: o.id,
-                          child: Text(
-                            '${o.schedule.isNotEmpty && o.schedule.first.courseCode != null ? o.schedule.first.courseCode : o.courseId} · ${o.schedule.isNotEmpty ? o.schedule.first.courseName : ''} (${o.groupId})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (id) {
-                    if (id == null) return;
-                    final next = _offerings.firstWhere((o) => o.id == id);
-                    setState(() => _selectedOffering = next);
-                    _loadSessionsForOffering(next.id);
-                  },
-                ),
-              ),
-              if (_sessions.isNotEmpty)
-                SizedBox(
-                  width: 300,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _selectedSession?.sessionId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Attendance Session',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      isDense: true,
-                    ),
-                    items: _sessions
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s.sessionId,
-                            child: Text(
-                              '${s.classDate} · ${s.startTime}-${s.endTime} (${s.status.toUpperCase()})',
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (sid) {
-                      if (sid == null) return;
-                      final next = _sessions.firstWhere((s) => s.sessionId == sid);
-                      setState(() => _selectedSession = next);
-                      _loadSessionRoster(next.sessionId);
-                    },
-                  ),
-                ),
-              FilledButton.icon(
-                key: const ValueKey('lecturer-create-session-cta'),
-                style: adminPrimaryButtonStyle(),
-                onPressed: _busy ? null : _createSessionDialog,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Create Session'),
-              ),
-              if (_selectedSession?.status == 'created')
-                FilledButton(
-                  style: adminPrimaryButtonStyle(),
-                  onPressed: _busy ? null : _openSelectedSession,
-                  child: const Text('Open Session'),
-                ),
-              if (_selectedSession?.status == 'open')
-                OutlinedButton(
-                  onPressed: _busy ? null : _closeSelectedSession,
-                  child: const Text('Close Session'),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (_selectedSession != null) ...[
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              SizedBox(
-                width: 280,
-                child: adminStatCard(
-                  label: 'Location Verified (Green)',
-                  value: '$verified',
-                  subtitle: total > 0 ? '${((verified / total) * 100).round()}% of enrolled students' : '0% of enrolled students',
-                  icon: Icons.verified_outlined,
-                ),
-              ),
-              SizedBox(
-                width: 280,
-                child: adminStatCard(
-                  label: 'Scanned Without Location (Yellow)',
-                  value: '$unverified',
-                  subtitle: total > 0 ? '${((unverified / total) * 100).round()}% of enrolled students' : '0% of enrolled students',
-                  icon: Icons.warning_amber_outlined,
-                ),
-              ),
-              SizedBox(
-                width: 280,
-                child: adminStatCard(
-                  label: 'No Scan Recorded (Red)',
-                  value: '$noScan',
-                  subtitle: total > 0 ? '${((noScan / total) * 100).round()}% of enrolled students' : '0% of enrolled students',
-                  icon: Icons.cancel_outlined,
-                ),
-              ),
-              SizedBox(
-                width: 280,
-                child: adminStatCard(
-                  label: 'Session Status',
-                  value: _selectedSession!.status.toUpperCase(),
-                  subtitle: '${_selectedSession!.attendanceMode} · ${_selectedSession!.qrMode} QR (Stage 4C live QR)',
-                  icon: Icons.qr_code_2_outlined,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          adminSurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Student Attendance List ($total students)',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 240,
-                          child: TextField(
-                            controller: _searchCtrl,
-                            decoration: InputDecoration(
-                              hintText: 'Search name or matric...',
-                              prefixIcon: const Icon(Icons.search, size: 18),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              isDense: true,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 170,
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _statusFilter,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              isDense: true,
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'all', child: Text('All Status')),
-                              DropdownMenuItem(value: 'green', child: Text('Location Verified')),
-                              DropdownMenuItem(value: 'yellow', child: Text('Location Not Shared')),
-                              DropdownMenuItem(value: 'red', child: Text('No Scan Recorded')),
-                            ],
-                            onChanged: (v) => setState(() => _statusFilter = v ?? 'all'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_busy)
-                  const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-                else if (filteredStudents.isEmpty)
-                  const Text('No students enrolled or matching your filter for this session.')
-                else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text('No.')),
-                        DataColumn(label: Text('Student ID')),
-                        DataColumn(label: Text('Name')),
-                        DataColumn(label: Text('Scan Time')),
-                        DataColumn(label: Text('Indicator')),
-                        DataColumn(label: Text('Location Evidence')),
-                      ],
-                      rows: [
-                        for (var i = 0; i < filteredStudents.length; i++)
-                          _rosterRow(i + 1, filteredStudents[i]),
-                      ],
-                    ),
+                Expanded(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Color(0xFFB91C1C)),
                   ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _error = null),
+                  icon: const Icon(Icons.close, size: 16),
+                ),
               ],
             ),
-          ),
-        ] else
-          adminSurfaceCard(
-            child: const Text(
-              'No attendance sessions created for this offering yet. Click "Create Session" above to start one.',
-            ),
-          ),
-      ],
-    );
-  }
+          );
 
-  DataRow _rosterRow(int index, LecturerRosterStudent student) {
-    final indicator = student.displayIndicator;
-    final (badgeBg, badgeFg, badgeText) = switch (indicator) {
-      'green' => (const Color(0xFFECFDF5), const Color(0xFF15803D), 'Location Verified'),
-      'yellow' => (const Color(0xFFFFFBEB), const Color(0xFFB45309), 'Scanned (No Location)'),
-      'red' => (const Color(0xFFFEF2F2), const Color(0xFFB91C1C), 'No Scan Recorded'),
-      _ => (const Color(0xFFF1F5F9), const Color(0xFF475569), student.attendanceSubmissionStatus),
+    final activeDetail = _selectedSession != null
+        ? _rosterCache[_selectedSession!.sessionId]
+        : null;
+
+    final content = switch (_selectedSection) {
+      0 => LecturerOverviewView(
+        user: widget.user,
+        offerings: _offerings,
+        sessions: _allSessions,
+        rosterCache: _rosterCache,
+        onOpenProfile: () => setState(() => _selectedSection = 5),
+        onViewAllCourses: () => setState(() => _selectedSection = 2),
+        onOpenAttendance: _openAttendanceForOffering,
+        onStartQrSession: (off) =>
+            _createSessionDialog(forOffering: off, openQrViewAfter: true),
+        onOpenSessionReport: _openSessionReport,
+      ),
+      1 => LecturerAttendanceView(
+        offerings: _offerings,
+        selectedOffering: _selectedOffering,
+        sessions: _offeringSessions,
+        selectedSession: _selectedSession,
+        attendanceDetail: activeDetail,
+        busy: _busy,
+        onSelectOffering: _openAttendanceForOffering,
+        onSelectSession: (s) {
+          setState(() => _selectedSession = s);
+          _loadSessionRoster(s.sessionId);
+        },
+        onCreateSession: () => _createSessionDialog(),
+        onOpenSession: _openSelectedSession,
+        onCloseSession: _closeSelectedSession,
+        onOpenQrDetails: () => setState(() => _selectedSection = 3),
+      ),
+      2 => LecturerCoursesView(
+        offerings: _offerings,
+        sessions: _allSessions,
+        rosterCache: _rosterCache,
+        onOpenAttendance: _openAttendanceForOffering,
+        onStartQrSession: (off) =>
+            _createSessionDialog(forOffering: off, openQrViewAfter: true),
+      ),
+      3 => LecturerQrSessionDetailsView(
+        offerings: _offerings,
+        selectedOffering: _selectedOffering,
+        sessions: _offeringSessions,
+        selectedSession: _selectedSession,
+        busy: _busy,
+        onBackToDashboard: () => setState(() => _selectedSection = 0),
+        onSelectSession: (s) {
+          setState(() => _selectedSession = s);
+          _loadSessionRoster(s.sessionId);
+        },
+        onOpenSession: _openSelectedSession,
+        onCloseSession: _closeSelectedSession,
+        onCreateSession: () => _createSessionDialog(openQrViewAfter: true),
+      ),
+      4 => LecturerScheduleView(offerings: _offerings),
+      5 => LecturerProfileView(
+        user: widget.user,
+        offerings: _offerings,
+        sessions: _allSessions,
+        defaultDynamicQr: _defaultDynamicQr,
+        defaultRequireLocation: _defaultRequireLocation,
+        defaultSessionMinutes: _defaultSessionMinutes,
+        notifyUnverifiedScans: _notifyUnverifiedScans,
+        weeklySummary: _weeklySummary,
+        onToggleDynamicQr: (v) => setState(() => _defaultDynamicQr = v),
+        onToggleRequireLocation: (v) =>
+            setState(() => _defaultRequireLocation = v),
+        onChangeSessionMinutes: (v) =>
+            setState(() => _defaultSessionMinutes = v),
+        onToggleNotifyUnverified: (v) =>
+            setState(() => _notifyUnverifiedScans = v),
+        onToggleWeeklySummary: (v) => setState(() => _weeklySummary = v),
+      ),
+      _ => const SizedBox.shrink(),
     };
 
-    final loc = student.locationEvidence;
-    final locText = loc != null && loc['latitude'] != null && loc['longitude'] != null
-        ? '${(loc['latitude'] as num).toStringAsFixed(4)}, ${(loc['longitude'] as num).toStringAsFixed(4)}'
-        : (loc?['status'] as String?) ?? '-';
-
-    return DataRow(
-      cells: [
-        DataCell(Text('$index')),
-        DataCell(Text(student.matricNumber.toUpperCase())),
-        DataCell(Text(student.displayName, style: const TextStyle(fontWeight: FontWeight.w600))),
-        DataCell(Text(student.scanAt ?? '-')),
-        DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: badgeBg,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              badgeText,
-              style: TextStyle(color: badgeFg, fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-        DataCell(Text(locText)),
-      ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [errorBanner, content],
     );
   }
 }

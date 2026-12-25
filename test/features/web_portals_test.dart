@@ -330,7 +330,7 @@ void main() {
     expect(find.byKey(const ValueKey('admin-add-student-cta')), findsOneWidget);
   });
 
-  testWidgets('LecturerWebApplication renders assigned offering, session stats, and roster', (
+  testWidgets('LecturerWebApplication renders Figma sidebar, Overview, Attendance, QR Details, and Profile', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -343,7 +343,12 @@ void main() {
       MaterialApp(
         theme: AppTheme.light,
         home: LecturerWebApplication(
-          user: const AuthUser(uid: 'lec-1', role: UserRole.lecturer, displayName: 'Dr. Amir Hassan'),
+          user: const AuthUser(
+            uid: 'lec-1',
+            role: UserRole.lecturer,
+            displayName: 'Dr. Amir Hassan',
+            email: 'lecturer.demo@staff.smartumc.invalid',
+          ),
           authService: authService,
           academicRepository: _StubLecturerAcademicRepo(),
           attendanceRepository: _StubLecturerAttendanceRepo(),
@@ -352,8 +357,34 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Overview screen
+    expect(find.text('Dashboard Overview'), findsWidgets);
+    expect(find.text('My Courses & Classes'), findsOneWidget);
+    expect(find.text('Recent Attendance Sessions'), findsOneWidget);
+    expect(find.text('Dr. Amir Hassan'), findsWidgets);
+
+    // Attendance screen
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-1')));
+    await tester.pumpAndSettle();
     expect(find.text('Student Attendance List (1 students)'), findsOneWidget);
     expect(find.text('Aina Sofea'), findsOneWidget);
-    expect(find.text('Location Verified'), findsOneWidget);
+    expect(find.text('Location Verified'), findsWidgets);
+
+    // QR Session Details screen
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('QR Attendance Code'), findsOneWidget);
+    expect(find.text('Stage 4C Preview'), findsOneWidget);
+
+    // Class Schedule screen
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuesday'), findsOneWidget);
+
+    // My Profile screen
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-5')));
+    await tester.pumpAndSettle();
+    expect(find.text('Teaching Load & Subjects'), findsOneWidget);
+    expect(find.text('Account & Preferences'), findsOneWidget);
   });
 }

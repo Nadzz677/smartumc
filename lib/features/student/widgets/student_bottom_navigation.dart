@@ -38,7 +38,9 @@ class StudentBottomNavigation extends StatelessWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOutCubic,
               height: 66,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               decoration: BoxDecoration(
@@ -90,22 +92,29 @@ class StudentBottomNavigation extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SvgPicture.asset(
-                    item.asset,
-                    width: 22,
-                    height: 22,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                    excludeFromSemantics: true,
+                  AnimatedScale(
+                    scale: selected ? 1.12 : 1.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutBack,
+                    child: SvgPicture.asset(
+                      item.asset,
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.contain,
+                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      excludeFromSemantics: true,
+                    ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    item.label,
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
                     style: TextStyle(
                       color: color,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
+                    child: Text(item.label),
                   ),
                 ],
               ),

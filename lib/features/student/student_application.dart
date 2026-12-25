@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/academics/academic_repository.dart';
@@ -6,6 +7,7 @@ import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import 'attendance/attendance_location_service.dart';
 import 'attendance/attendance_repository.dart';
+import 'portal/student_portal_repository.dart';
 import 'screens/student_screens.dart';
 import 'settings/student_settings_controller.dart';
 import 'student_routes.dart';
@@ -20,6 +22,7 @@ class StudentApplication extends StatefulWidget {
     required this.authService,
     required this.academicRepository,
     this.attendanceRepository,
+    this.portalRepository,
     this.locationService,
     this.qrCameraBuilder,
     this.settingsController,
@@ -30,6 +33,7 @@ class StudentApplication extends StatefulWidget {
   final AuthService authService;
   final AcademicRepository academicRepository;
   final AttendanceRepository? attendanceRepository;
+  final StudentPortalRepository? portalRepository;
   final AttendanceLocationService? locationService;
   final QrCameraViewBuilder? qrCameraBuilder;
   final StudentSettingsController? settingsController;
@@ -40,12 +44,22 @@ class StudentApplication extends StatefulWidget {
 
 class _StudentApplicationState extends State<StudentApplication> {
   int _selectedIndex = 0;
+  int _transitionDirection = 0; // -1 left, 1 right, 0 vertical sub-page
   final List<String> _routeStack = [StudentRoutes.home];
   StudentSettingsController? _ownedSettingsController;
+  StudentPortalRepository? _ownedPortalRepository;
 
   StudentSettingsController get _settingsController =>
       widget.settingsController ??
       (_ownedSettingsController ??= StudentSettingsController());
+
+  StudentPortalRepository get _portalRepository {
+    final provided = widget.portalRepository;
+    if (provided != null) return provided;
+    return _ownedPortalRepository ??= Firebase.apps.isNotEmpty
+        ? FirebaseStudentPortalRepository()
+        : const EmptyStudentPortalRepository();
+  }
 
   @override
   void dispose() {
@@ -69,7 +83,31 @@ class _StudentApplicationState extends State<StudentApplication> {
       child: Scaffold(
         body: StudentNavigationScope(
           onBack: _routeStack.length > 1 ? _pop : null,
-          child: _pageFor(_routeStack.last),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            reverseDuration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              final beginOffset = _transitionDirection == 0
+                  ? const Offset(0, 0.03)
+                  : Offset(0.05 * _transitionDirection, 0);
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: beginOffset,
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey(_routeStack.last),
+              child: _pageFor(_routeStack.last),
+            ),
+          ),
         ),
         bottomNavigationBar: StudentBottomNavigation(
           selectedIndex: _selectedIndex,
@@ -91,7 +129,11 @@ class _StudentApplicationState extends State<StudentApplication> {
   }
 
   void _selectTabAndRoute(int index, String route) {
+    final direction = index == _selectedIndex
+        ? 0
+        : (index > _selectedIndex ? 1 : -1);
     setState(() {
+      _transitionDirection = direction;
       _selectedIndex = index;
       _routeStack
         ..clear()
@@ -99,11 +141,17 @@ class _StudentApplicationState extends State<StudentApplication> {
     });
   }
 
-  void _push(String route) => setState(() => _routeStack.add(route));
+  void _push(String route) => setState(() {
+    _transitionDirection = 0;
+    _routeStack.add(route);
+  });
 
   void _pop() {
     if (_routeStack.length < 2) return;
-    setState(() => _routeStack.removeLast());
+    setState(() {
+      _transitionDirection = 0;
+      _routeStack.removeLast();
+    });
   }
 
   Widget _pageFor(String route) {
@@ -117,8 +165,13 @@ class _StudentApplicationState extends State<StudentApplication> {
       StudentRoutes.timetable => TimetableScreen(
         repository: widget.academicRepository,
       ),
-      StudentRoutes.academicProgress => const AcademicProgressScreen(),
-      StudentRoutes.academicCalendar => const AcademicCalendarScreen(),
+      StudentRoutes.academicProgress => AcademicProgressScreen(
+        studentUid: widget.user.uid,
+        repository: _portalRepository,
+      ),
+      StudentRoutes.academicCalendar => AcademicCalendarScreen(
+        repository: _portalRepository,
+      ),
       StudentRoutes.attendanceHistory => AttendanceHistoryScreen(
         repository: widget.attendanceRepository,
       ),
@@ -127,9 +180,10 @@ class _StudentApplicationState extends State<StudentApplication> {
         locationService: widget.locationService,
         cameraBuilder: widget.qrCameraBuilder,
       ),
-      StudentRoutes.events => const EventsScreen(),
+      StudentRoutes.events => EventsScreen(repository: _portalRepository),
       StudentRoutes.profile => StudentProfileScreen(
         user: widget.user,
+        repository: _portalRepository,
         onOpenSettings: () => _push(StudentRoutes.settings),
       ),
       StudentRoutes.settings => SettingsScreen(
@@ -148,6 +202,8 @@ class _StudentApplicationState extends State<StudentApplication> {
       ),
       StudentRoutes.helpSupport => HelpSupportScreen(
         controller: _settingsController,
+        portalRepository: _portalRepository,
+        studentUid: widget.user.uid,
         onContactAdministrator: () => _push(StudentRoutes.contactAdministrator),
         onOpenSecurityPassword: () => _push(StudentRoutes.securityPassword),
       ),

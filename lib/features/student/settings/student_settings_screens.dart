@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design_system/app_colors.dart';
 import '../attendance/attendance_location_service.dart';
+import '../portal/student_portal_models.dart';
+import '../portal/student_portal_repository.dart';
 import '../student_routes.dart';
 import 'student_settings_controller.dart';
 import 'student_settings_widgets.dart';
@@ -955,33 +957,63 @@ class HelpSupportScreen extends StatelessWidget {
     this.controller,
     this.onContactAdministrator,
     this.onOpenSecurityPassword,
+    this.portalRepository,
+    this.studentUid,
     super.key,
   });
 
   final StudentSettingsController? controller;
   final VoidCallback? onContactAdministrator;
   final VoidCallback? onOpenSecurityPassword;
+  final StudentPortalRepository? portalRepository;
+  final String? studentUid;
 
   Future<void> _openReportProblemSheet(BuildContext context) async {
     final result = await showModalBottomSheet<({String category, String description})>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const _ReportProblemSheet(),
     );
 
-    if (result != null) {
-      controller?.recordIssueReport(
-        category: result.category,
-        description: result.description,
-      );
+    if (result == null) return;
+
+    controller?.recordIssueReport(
+      category: result.category,
+      description: result.description,
+    );
+
+    final repo = portalRepository;
+    if (repo == null) {
       if (context.mounted) {
         _showSnack(
           context,
           'Report saved locally. Online issue submission is not connected yet.',
+        );
+      }
+      return;
+    }
+
+    try {
+      final ticketCode = await repo.submitSupportTicket(
+        subject: '${result.category} issue',
+        description: result.description,
+        category: result.category,
+      );
+      if (context.mounted) {
+        _showSnack(
+          context,
+          'Support ticket submitted ($ticketCode). Campus IT will review it.',
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        _showSnack(
+          context,
+          'Unable to submit support ticket right now. Please try again.',
         );
       }
     }
@@ -1083,8 +1115,170 @@ class HelpSupportScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (portalRepository != null &&
+              studentUid != null &&
+              studentUid!.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const SettingsSectionLabel('My Support Tickets'),
+            const SizedBox(height: 10),
+            StreamBuilder<List<StudentSupportTicket>>(
+              stream: portalRepository!.watchSupportTickets(studentUid!),
+              builder: (context, snapshot) {
+                final tickets =
+                    snapshot.data ?? const <StudentSupportTicket>[];
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const SettingsSurfaceCard(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (tickets.isEmpty) {
+                  return SettingsSurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      'No support tickets submitted yet.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.mutedOf(context),
+                      ),
+                    ),
+                  );
+                }
+                return SettingsSurfaceCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < tickets.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 20,
+                            color: AppColors.dividerOf(context),
+                          ),
+                        _SupportTicketTile(ticket: tickets[i]),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _SupportTicketTile extends StatelessWidget {
+  const _SupportTicketTile({required this.ticket});
+
+  final StudentSupportTicket ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final (badgeBg, badgeFg, label) = switch (ticket.status.toLowerCase()) {
+      'resolved' => (
+        const Color(0xFFECFDF5),
+        const Color(0xFF15803D),
+        'RESOLVED',
+      ),
+      'in_progress' => (
+        const Color(0xFFFFFBEB),
+        const Color(0xFFB45309),
+        'IN PROGRESS',
+      ),
+      _ => (
+        const Color(0xFFEFF6FF),
+        const Color(0xFF1A6EBF),
+        'OPEN',
+      ),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              ticket.ticketCode,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.accentOf(context),
+              ),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: badgeBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: badgeFg,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          ticket.subject,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.inkOf(context),
+          ),
+        ),
+        if (ticket.description.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            ticket.description,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.mutedOf(context),
+              height: 1.4,
+            ),
+          ),
+        ],
+        if (ticket.resolutionNote != null) ...[
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.paleSurfaceOf(context),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Admin response',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accentOf(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ticket.resolutionNote!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkOf(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

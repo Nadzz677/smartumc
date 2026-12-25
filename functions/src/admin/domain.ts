@@ -25,7 +25,15 @@ export class AdminDomainError extends Error {
 const VALID_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 const ACADEMIC_STATUSES = ['enrolled', 'on_leave', 'graduated', 'withdrawn'] as const;
 const EMPLOYMENT_STATUSES = ['active', 'on_leave', 'inactive'] as const;
-const BULLETIN_CATEGORIES = ['university', 'club', 'examination', 'registration', 'system'] as const;
+const BULLETIN_CATEGORIES = ['university', 'club', 'academic', 'general', 'examination', 'registration', 'system'] as const;
+const ALLOWED_ATTACHMENT_MIMES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+const MAX_AVATAR_DATA_URL_LENGTH = 140_000;
+const MAX_ATTACHMENT_BASE64_LENGTH = 980_000;
 const BULLETIN_AUDIENCES = ['all_students', 'lecturers', 'all_users'] as const;
 const BULLETIN_STATUSES = ['draft', 'scheduled', 'published', 'archived'] as const;
 const CALENDAR_TYPES = ['examination', 'break', 'public_holiday', 'registration', 'academic'] as const;
@@ -130,6 +138,49 @@ function parseGuardian(value: unknown): GuardianInfo | null {
   return guardian;
 }
 
+function parseAvatarDataUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') return invalid('avatarDataUrl must be a string.');
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_AVATAR_DATA_URL_LENGTH) {
+    return invalid('Student avatar image is too large (max ~100 KB after compression).');
+  }
+  const validPrefix =
+    trimmed.startsWith('data:image/jpeg;base64,') ||
+    trimmed.startsWith('data:image/png;base64,') ||
+    trimmed.startsWith('data:image/webp;base64,');
+  if (!validPrefix) {
+    return invalid('Student avatar must be a JPEG, PNG, or WebP image data URL.');
+  }
+  return trimmed;
+}
+
+export interface BulletinAttachmentInput {
+  fileName: string;
+  mimeType: string;
+  type: 'pdf' | 'image';
+  dataBase64: string | null;
+  externalUrl: string | null;
+}
+
+function parseBulletinAttachment(value: unknown): BulletinAttachmentInput | null {
+  if (value === undefined || value === null) return null;
+  const obj = asObject(value, 'attachment');
+  const fileName = requiredText(obj.fileName, 'attachment.fileName', 160);
+  const mimeType = oneOf(obj.mimeType, ALLOWED_ATTACHMENT_MIMES, 'attachment.mimeType');
+  const type: 'pdf' | 'image' = mimeType === 'application/pdf' ? 'pdf' : 'image';
+  const dataBase64 = optionalText(obj.dataBase64, MAX_ATTACHMENT_BASE64_LENGTH);
+  const externalUrl = optionalText(obj.externalUrl, 1000);
+  if (!dataBase64 && !externalUrl) {
+    return invalid('Bulletin attachment requires either uploaded file data or an external URL.');
+  }
+  if (externalUrl && !/^https?:\/\//i.test(externalUrl)) {
+    return invalid('attachment.externalUrl must start with http:// or https://.');
+  }
+  return { fileName, mimeType, type, dataBase64, externalUrl };
+}
+
 export function validateCreateStudentInput(raw: unknown) {
   const data = asObject(raw, 'student');
   const displayName = requiredText(data.displayName, 'displayName', 120);
@@ -162,6 +213,7 @@ export function validateCreateStudentInput(raw: unknown) {
     currentSemesterId: optionalText(data.currentSemesterId, 64),
     sponsor: optionalText(data.sponsor, 160),
     guardian: parseGuardian(data.guardian),
+    avatarDataUrl: parseAvatarDataUrl(data.avatarDataUrl),
   };
 }
 
@@ -185,6 +237,9 @@ export function validateUpdateStudentProfileInput(raw: unknown) {
   }
   if (data.sponsor !== undefined) fields.sponsor = optionalText(data.sponsor, 160);
   if (data.guardian !== undefined) fields.guardian = parseGuardian(data.guardian);
+  if (data.avatarDataUrl !== undefined) {
+    fields.avatarDataUrl = parseAvatarDataUrl(data.avatarDataUrl);
+  }
 
   if (Object.keys(fields).length === 0) {
     return invalid('At least one profile field is required to update.');
@@ -363,6 +418,12 @@ export function validateBulletinInput(raw: unknown) {
     authorLabel: optionalText(data.authorLabel, 120) ?? 'University Administration',
     status: oneOf(data.status, BULLETIN_STATUSES, 'status', 'draft'),
     publishDate: data.publishDate ? validDateOnly(data.publishDate, 'publishDate') : null,
+    eventDate: optionalText(data.eventDate, 80),
+    eventTime: optionalText(data.eventTime, 80),
+    eventVenue: optionalText(data.eventVenue, 160),
+    eventDeadline: optionalText(data.eventDeadline, 80),
+    attachment: parseBulletinAttachment(data.attachment),
+    removeAttachment: data.removeAttachment === true,
   };
 }
 

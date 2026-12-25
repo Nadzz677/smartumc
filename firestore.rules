@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model (SmartUMC — 12 Flat Collections)
+// Assumed Data Model (SmartUMC — 13 Flat Collections)
 // ===============================================================
 //
 // Authority is derived exclusively from Firebase Auth custom claims:
@@ -82,6 +82,14 @@ rules_version = '2';
 //             details, createdAt
 //     Access: strictly denied (backend-written; read only by super_admin
 //             via listAuditLogs callable).
+//
+// 13. bulletinAttachments/{bulletinId}
+//     Fields: bulletinId, fileName, mimeType, dataBase64, status
+//             ('draft' | 'scheduled' | 'published' | 'archived'),
+//             createdByUid, createdAt, updatedAt
+//     Access: get for isAdmin() or authenticatedActiveUser() where
+//             status == 'published'; list for isAdmin() only;
+//             no client writes (managed by upsertBulletin callable).
 // ===============================================================
 
 service cloud.firestore {
@@ -95,11 +103,6 @@ service cloud.firestore {
     function isAdmin() {
       return authenticatedActiveUser()
         && request.auth.token.role in ['admin', 'super_admin'];
-    }
-
-    function isSuperAdmin() {
-      return authenticatedActiveUser()
-        && request.auth.token.role == 'super_admin';
     }
 
     // Users may retrieve only their own profile. Firebase Authentication alone
@@ -169,6 +172,16 @@ service cloud.firestore {
     match /bulletins/{bulletinId} {
       allow get, list: if isAdmin()
         || (authenticatedActiveUser() && resource.data.status == 'published');
+      allow create, update, delete: if false;
+    }
+
+    // Inline bulletin attachments (PDF/image base64) are stored separately from
+    // bulletins to keep list queries lightweight. Active users may only get a
+    // single published attachment by ID; collection listing is admin-only.
+    match /bulletinAttachments/{bulletinId} {
+      allow get: if isAdmin()
+        || (authenticatedActiveUser() && resource.data.status == 'published');
+      allow list: if isAdmin();
       allow create, update, delete: if false;
     }
 

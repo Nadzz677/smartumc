@@ -247,6 +247,51 @@ export const upsertBulletin = onCall(async (request) => {
     const existing = input.bulletinId ? await ref.get() : null;
     const now = FieldValue.serverTimestamp();
 
+    const attachmentRef = firestore.collection('bulletinAttachments').doc(ref.id);
+    const existingData = existing?.exists ? existing.data() : null;
+
+    let attachmentName = (existingData?.attachmentName as string | null) ?? null;
+    let attachmentType = (existingData?.attachmentType as string | null) ?? null;
+    let attachmentMimeType = (existingData?.attachmentMimeType as string | null) ?? null;
+    let attachmentUrl = (existingData?.attachmentUrl as string | null) ?? null;
+    let hasInlineAttachment = Boolean(existingData?.hasInlineAttachment);
+
+    if (input.removeAttachment) {
+      attachmentName = null;
+      attachmentType = null;
+      attachmentMimeType = null;
+      attachmentUrl = null;
+      hasInlineAttachment = false;
+      await attachmentRef.delete().catch(() => {});
+    } else if (input.attachment) {
+      attachmentName = input.attachment.fileName;
+      attachmentType = input.attachment.type;
+      attachmentMimeType = input.attachment.mimeType;
+      attachmentUrl = input.attachment.externalUrl;
+      hasInlineAttachment = Boolean(input.attachment.dataBase64);
+      if (input.attachment.dataBase64) {
+        await attachmentRef.set(
+          {
+            bulletinId: ref.id,
+            fileName: input.attachment.fileName,
+            mimeType: input.attachment.mimeType,
+            dataBase64: input.attachment.dataBase64,
+            status: input.status,
+            createdByUid: existing?.exists ? existingData?.createdByUid ?? caller.uid : caller.uid,
+            dataClassification: 'synthetic_demo',
+            ...(existing?.exists ? {} : { createdAt: now }),
+            updatedAt: now,
+          },
+          { merge: true },
+        );
+      } else {
+        await attachmentRef.delete().catch(() => {});
+      }
+    } else if (hasInlineAttachment) {
+      // Keep attachment visibility in sync when a bulletin changes draft <-> published.
+      await attachmentRef.set({ status: input.status, updatedAt: now }, { merge: true });
+    }
+
     await ref.set(
       {
         title: input.title,
@@ -256,7 +301,16 @@ export const upsertBulletin = onCall(async (request) => {
         authorLabel: input.authorLabel,
         status: input.status,
         publishDate: input.publishDate,
-        createdByUid: existing?.exists ? existing.data()?.createdByUid ?? caller.uid : caller.uid,
+        eventDate: input.eventDate,
+        eventTime: input.eventTime,
+        eventVenue: input.eventVenue,
+        eventDeadline: input.eventDeadline,
+        attachmentName,
+        attachmentType,
+        attachmentMimeType,
+        attachmentUrl,
+        hasInlineAttachment,
+        createdByUid: existing?.exists ? existingData?.createdByUid ?? caller.uid : caller.uid,
         dataClassification: 'synthetic_demo',
         ...(existing?.exists ? {} : { createdAt: now }),
         updatedAt: now,

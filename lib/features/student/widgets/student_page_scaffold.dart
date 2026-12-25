@@ -115,7 +115,9 @@ class StudentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubic,
       decoration: BoxDecoration(
         color: color ?? AppColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(24),

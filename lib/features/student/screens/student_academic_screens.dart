@@ -6,6 +6,8 @@ import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/qr_attendance_models.dart';
+import '../portal/student_portal_models.dart';
+import '../portal/student_portal_repository.dart';
 import '../widgets/student_page_scaffold.dart';
 
 class TimetableScreen extends StatefulWidget {
@@ -375,146 +377,205 @@ class _TimetableCard extends StatelessWidget {
 }
 
 class AcademicProgressScreen extends StatelessWidget {
-  const AcademicProgressScreen({super.key});
+  const AcademicProgressScreen({
+    this.studentUid = '',
+    this.repository,
+    super.key,
+  });
+
+  final String studentUid;
+  final StudentPortalRepository? repository;
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.inkOf(context);
-    final muted = AppColors.mutedOf(context);
+    final stream = repository != null && studentUid.isNotEmpty
+        ? repository!.watchPublishedResults(studentUid)
+        : null;
+
     return StudentPageScaffold(
       title: 'Academic Progress',
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _DropdownPill(label: 'Current semester · 2026/2027'),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: StudentCard(
-                    color: AppColors.paleSurfaceOf(context),
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Current semester GPA',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '—',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Unavailable',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StudentCard(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Cumulative CGPA',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '—',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Unavailable',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+      body: stream == null
+          ? _buildBody(context, const [])
+          : StreamBuilder<List<StudentAcademicResult>>(
+              stream: stream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const StudentLoadingState();
+                }
+                if (snapshot.hasError) {
+                  return const StudentErrorState(
+                    message: 'Unable to load academic results right now.',
+                  );
+                }
+                return _buildBody(
+                  context,
+                  snapshot.data ?? const <StudentAcademicResult>[],
+                );
+              },
             ),
-            const SizedBox(height: AppSpacing.md),
-            StudentCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    List<StudentAcademicResult> results,
+  ) {
+    final ink = AppColors.inkOf(context);
+    final muted = AppColors.mutedOf(context);
+    final accent = AppColors.accentOf(context);
+    final summary = computeStudentGpaSummary(results);
+    final hasGrades = summary.cgpa != null;
+    final gpaLabel = summary.latestSemesterGpa != null
+        ? summary.latestSemesterGpa!.toStringAsFixed(2)
+        : '-';
+    final cgpaLabel = summary.cgpa != null
+        ? summary.cgpa!.toStringAsFixed(2)
+        : '-';
+    final semesterPillLabel = summary.latestSemesterId != null
+        ? '${summary.latestSemesterId} · 2026/2027'
+        : 'Current semester · 2026/2027';
+    final progressRatio = hasGrades ? (summary.cgpa! / 4.0).clamp(0.0, 1.0) : 0.0;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _DropdownPill(label: semesterPillLabel),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: StudentCard(
+                  color: AppColors.paleSurfaceOf(context),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Semester overview',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
                       Text(
-                        'Unavailable',
+                        'Current semester GPA',
                         style: TextStyle(
                           color: muted,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      Text(
+                        gpaLabel,
+                        style: TextStyle(
+                          color: hasGrades ? accent : muted,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        hasGrades ? 'Published results' : 'Unavailable',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderOf(context),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            StudentCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Results preview',
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StudentCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cumulative CGPA',
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        cgpaLabel,
+                        style: TextStyle(
+                          color: hasGrades ? ink : muted,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        hasGrades
+                            ? '${summary.totalCredits} credit hrs'
+                            : 'Unavailable',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          StudentCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Semester overview',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      hasGrades
+                          ? '${results.length} ${results.length == 1 ? 'course' : 'courses'}'
+                          : 'Unavailable',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progressRatio,
+                    minHeight: 8,
+                    backgroundColor: AppColors.borderOf(context),
+                    color: accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          StudentCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasGrades ? 'Published results' : 'Results preview',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (!hasGrades) ...[
                   Text(
                     'Results unavailable',
                     style: TextStyle(
@@ -532,18 +593,84 @@ class AcademicProgressScreen extends StatelessWidget {
                       height: 1.45,
                     ),
                   ),
-                ],
-              ),
+                ] else
+                  for (var i = 0; i < results.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderOf(context),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                results[i].courseName,
+                                style: TextStyle(
+                                  color: ink,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if (results[i].courseCode != null)
+                                    results[i].courseCode!,
+                                  results[i].semesterId,
+                                  if (results[i].creditHours != null)
+                                    '${results[i].creditHours} cr',
+                                ].join(' · '),
+                                style: TextStyle(color: muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.paleSurfaceOf(context),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                results[i].grade,
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                results[i].gradePoint.toStringAsFixed(2),
+                                style: TextStyle(color: muted, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class AcademicCalendarScreen extends StatefulWidget {
-  const AcademicCalendarScreen({super.key});
+  const AcademicCalendarScreen({this.repository, super.key});
+
+  final StudentPortalRepository? repository;
 
   @override
   State<AcademicCalendarScreen> createState() => _AcademicCalendarScreenState();
@@ -575,8 +702,50 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
     });
   }
 
+  bool _hasEventOnDay(List<StudentCalendarEvent> events, DateTime day) {
+    for (final ev in events) {
+      final start = ev.startDateTime;
+      if (start == null) continue;
+      final end = ev.endDateTime ?? start;
+      if (!day.isBefore(start) && !day.isAfter(end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final stream = widget.repository?.watchPublishedCalendarEvents();
+    return StudentPageScaffold(
+      title: 'Academic Calendar',
+      body: stream == null
+          ? _buildBody(context, const [])
+          : StreamBuilder<List<StudentCalendarEvent>>(
+              stream: stream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const StudentLoadingState();
+                }
+                if (snapshot.hasError) {
+                  return const StudentErrorState(
+                    message: 'Unable to load academic calendar right now.',
+                  );
+                }
+                return _buildBody(
+                  context,
+                  snapshot.data ?? const <StudentCalendarEvent>[],
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    List<StudentCalendarEvent> events,
+  ) {
     final now = DateTime.now();
     final daysInMonth = DateUtils.getDaysInMonth(
       _focusedMonth.year,
@@ -586,149 +755,169 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
         DateTime(_focusedMonth.year, _focusedMonth.month, 1).weekday - 1;
     final totalCells = ((firstWeekdayOffset + daysInMonth + 6) ~/ 7) * 7;
 
-    return StudentPageScaffold(
-      title: 'Academic Calendar',
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StudentCard(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      IconButton(
-                        key: const ValueKey('calendar-prev-month'),
-                        tooltip: 'Previous month',
-                        onPressed: () => _shiftMonth(-1),
-                        icon: const Icon(
-                          Icons.chevron_left,
-                          color: AppColors.brandCyan,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          '${_monthNames[_focusedMonth.month - 1]} ${_focusedMonth.year}',
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.inkOf(context),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        key: const ValueKey('calendar-next-month'),
-                        tooltip: 'Next month',
-                        onPressed: () => _shiftMonth(1),
-                        icon: const Icon(
-                          Icons.chevron_right,
-                          color: AppColors.brandCyan,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: _weekdays
-                        .map(
-                          (day) => Expanded(
-                            child: Center(
-                              child: Text(
-                                day,
-                                style: const TextStyle(
-                                  color: AppColors.slate,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  for (var weekStart = 0; weekStart < totalCells; weekStart += 7)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        children: List.generate(7, (col) {
-                          final dayNumber =
-                              weekStart + col - firstWeekdayOffset + 1;
-                          if (dayNumber < 1 || dayNumber > daysInMonth) {
-                            return const Expanded(child: SizedBox(height: 36));
-                          }
-                          final isToday =
-                              now.year == _focusedMonth.year &&
-                              now.month == _focusedMonth.month &&
-                              now.day == dayNumber;
-                          return Expanded(
-                            child: Container(
-                              height: 36,
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              decoration: BoxDecoration(
-                                color: isToday
-                                    ? AppColors.paleSurfaceOf(context)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$dayNumber',
-                                style: TextStyle(
-                                  color: isToday
-                                      ? AppColors.accentOf(context)
-                                      : AppColors.inkOf(context),
-                                  fontSize: 13,
-                                  fontWeight: isToday
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StudentCard(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('calendar-prev-month'),
+                      tooltip: 'Previous month',
+                      onPressed: () => _shiftMonth(-1),
+                      icon: const Icon(
+                        Icons.chevron_left,
+                        color: AppColors.brandCyan,
                       ),
                     ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppColors.brandCyan,
-                          shape: BoxShape.circle,
+                    Expanded(
+                      child: Text(
+                        '${_monthNames[_focusedMonth.month - 1]} ${_focusedMonth.year}',
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.inkOf(context),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Academic date / deadline',
-                        style: TextStyle(color: AppColors.slate, fontSize: 12),
+                    ),
+                    IconButton(
+                      key: const ValueKey('calendar-next-month'),
+                      tooltip: 'Next month',
+                      onPressed: () => _shiftMonth(1),
+                      icon: const Icon(
+                        Icons.chevron_right,
+                        color: AppColors.brandCyan,
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: _weekdays
+                      .map(
+                        (day) => Expanded(
+                          child: Center(
+                            child: Text(
+                              day,
+                              style: const TextStyle(
+                                color: AppColors.slate,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                for (var weekStart = 0; weekStart < totalCells; weekStart += 7)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: List.generate(7, (col) {
+                        final dayNumber =
+                            weekStart + col - firstWeekdayOffset + 1;
+                        if (dayNumber < 1 || dayNumber > daysInMonth) {
+                          return const Expanded(child: SizedBox(height: 36));
+                        }
+                        final cellDate = DateTime(
+                          _focusedMonth.year,
+                          _focusedMonth.month,
+                          dayNumber,
+                        );
+                        final isToday =
+                            now.year == cellDate.year &&
+                            now.month == cellDate.month &&
+                            now.day == cellDate.day;
+                        final hasEvent = _hasEventOnDay(events, cellDate);
+                        return Expanded(
+                          child: Container(
+                            height: 38,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: isToday
+                                  ? AppColors.paleSurfaceOf(context)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '$dayNumber',
+                                  style: TextStyle(
+                                    color: isToday
+                                        ? AppColors.accentOf(context)
+                                        : AppColors.inkOf(context),
+                                    fontSize: 13,
+                                    fontWeight: isToday || hasEvent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                                if (hasEvent)
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 2),
+                                    width: 5,
+                                    height: 5,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.brandCyan,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
                   ),
-                ],
-              ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.brandCyan,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Academic date / deadline',
+                      style: TextStyle(color: AppColors.slate, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            StudentCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Upcoming academic dates',
-                    style: TextStyle(
-                      color: AppColors.inkOf(context),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          StudentCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Upcoming academic dates',
+                  style: TextStyle(
+                    color: AppColors.inkOf(context),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (events.isEmpty) ...[
                   Text(
                     'No academic dates available',
                     style: TextStyle(
@@ -746,11 +935,96 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
                       height: 1.45,
                     ),
                   ),
-                ],
-              ),
+                ] else
+                  for (var i = 0; i < events.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 20,
+                        color: AppColors.borderOf(context),
+                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          margin: const EdgeInsets.only(top: 5),
+                          decoration: const BoxDecoration(
+                            color: AppColors.brandCyan,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      events[i].title,
+                                      style: TextStyle(
+                                        color: AppColors.inkOf(context),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.paleSurfaceOf(context),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      events[i].eventType.toUpperCase(),
+                                      style: TextStyle(
+                                        color: AppColors.accentOf(context),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                events[i].endDate != null &&
+                                        events[i].endDate != events[i].startDate
+                                    ? '${events[i].startDate} to ${events[i].endDate}'
+                                    : events[i].startDate,
+                                style: TextStyle(
+                                  color: AppColors.mutedOf(context),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              if (events[i].description != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  events[i].description!,
+                                  style: TextStyle(
+                                    color: AppColors.mutedOf(context),
+                                    fontSize: 12,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,9 +1,10 @@
-import { initializeApp } from 'firebase-admin/app';
+import { getApps, initializeApp } from 'firebase-admin/app';
 
 // Initialize the Admin SDK once for trusted backend modules.
-// No callable operations are exposed until their authorization and data
-// contracts have been reviewed and implemented.
-initializeApp();
+// Supports both Firebase Cloud Functions and standalone Spark-mode server.ts.
+if (getApps().length === 0) {
+  initializeApp();
+}
 
 export {
   closeAttendanceSession,

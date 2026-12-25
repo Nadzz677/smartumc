@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design_system/app_colors.dart';
+import '../../core/media/web_file_picker.dart';
 import 'admin_models.dart';
 import 'admin_repository.dart';
 import 'admin_student_views.dart';
@@ -289,9 +290,9 @@ class AdminPortalSectionView extends StatelessWidget {
       children: [
         _sectionHeader(
           title: 'Bulletin Management',
-          subtitle: 'Create and publish university or club announcements.',
+          subtitle: 'Create and publish university or club announcements with optional PDF/image documents.',
           ctaLabel: '+ New Announcement',
-          onCta: () => _openAddBulletinDialog(context),
+          onCta: () => _openBulletinDialog(context),
         ),
         const SizedBox(height: 20),
         adminSurfaceCard(
@@ -302,19 +303,43 @@ class AdminPortalSectionView extends StatelessWidget {
                   child: DataTable(
                     columns: const [
                       DataColumn(label: Text('Title')),
+                      DataColumn(label: Text('Organizer')),
                       DataColumn(label: Text('Category')),
-                      DataColumn(label: Text('Audience')),
+                      DataColumn(label: Text('Attachment')),
                       DataColumn(label: Text('Status')),
                       DataColumn(label: Text('Publish Date')),
+                      DataColumn(label: Text('Action')),
                     ],
                     rows: catalog.bulletins.map((b) {
+                      final attachName = b['attachmentName'] as String?;
                       return DataRow(
                         cells: [
                           DataCell(Text((b['title'] as String?) ?? '-')),
+                          DataCell(Text((b['authorLabel'] as String?) ?? '-')),
                           DataCell(Text((b['category'] as String?) ?? '-')),
-                          DataCell(Text((b['audience'] as String?) ?? '-')),
+                          DataCell(
+                            Text(
+                              attachName != null && attachName.isNotEmpty
+                                  ? attachName
+                                  : '-',
+                              style: TextStyle(
+                                color: attachName != null
+                                    ? kAdminPrimaryBlue
+                                    : AppColors.slate,
+                                fontWeight: attachName != null
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
                           DataCell(adminStatusBadge((b['status'] as String?) ?? 'draft')),
                           DataCell(Text((b['publishDate'] as String?) ?? '-')),
+                          DataCell(
+                            TextButton(
+                              onPressed: () => _openBulletinDialog(context, existing: b),
+                              child: const Text('Edit'),
+                            ),
+                          ),
                         ],
                       );
                     }).toList(),
@@ -705,68 +730,345 @@ class AdminPortalSectionView extends StatelessWidget {
     venueCtrl.dispose();
   }
 
-  Future<void> _openAddBulletinDialog(BuildContext context) async {
-    final titleCtrl = TextEditingController();
-    final bodyCtrl = TextEditingController();
-    var category = 'university';
-    var status = 'published';
+  Future<void> _openBulletinDialog(
+    BuildContext context, {
+    Map<String, dynamic>? existing,
+  }) async {
+    final isEdit = existing != null;
+    final titleCtrl = TextEditingController(
+      text: (existing?['title'] as String?) ?? '',
+    );
+    final authorCtrl = TextEditingController(
+      text: (existing?['authorLabel'] as String?) ?? 'University Administration',
+    );
+    final bodyCtrl = TextEditingController(
+      text: (existing?['body'] as String?) ?? '',
+    );
+    final eventDateCtrl = TextEditingController(
+      text: (existing?['eventDate'] as String?) ?? '',
+    );
+    final eventTimeCtrl = TextEditingController(
+      text: (existing?['eventTime'] as String?) ?? '',
+    );
+    final eventVenueCtrl = TextEditingController(
+      text: (existing?['eventVenue'] as String?) ?? '',
+    );
+    final eventDeadlineCtrl = TextEditingController(
+      text: (existing?['eventDeadline'] as String?) ?? '',
+    );
+    final externalUrlCtrl = TextEditingController(
+      text: (existing?['attachmentUrl'] as String?) ?? '',
+    );
+    final externalNameCtrl = TextEditingController(
+      text: (existing?['attachmentName'] as String?) ?? '',
+    );
+
+    const validCategories = ['university', 'club', 'academic', 'examination', 'general'];
+    final existingCat = (existing?['category'] as String?) ?? 'university';
+    var category = validCategories.contains(existingCat) ? existingCat : 'university';
+    var status = (existing?['status'] as String?) == 'draft' ? 'draft' : 'published';
+    PickedWebFile? pickedFile;
+    var removeExistingAttachment = false;
+    String? pickError;
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('New Announcement'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
-                const SizedBox(height: 10),
-                TextField(controller: bodyCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Announcement Content')),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: const [
-                    DropdownMenuItem(value: 'university', child: Text('University Bulletin')),
-                    DropdownMenuItem(value: 'club', child: Text('Club Bulletin')),
-                    DropdownMenuItem(value: 'examination', child: Text('Examination')),
+        builder: (ctx, setLocal) {
+          final existingAttachName = removeExistingAttachment
+              ? null
+              : (existing?['attachmentName'] as String?);
+          return AlertDialog(
+            title: Text(isEdit ? 'Edit Announcement' : 'New Announcement'),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: const InputDecoration(labelText: 'Title *'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: authorCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Organizer / Department Label',
+                        hintText: 'e.g. KELAB TEKNOLOGI MAKLUMAT USAS',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: bodyCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Announcement Content *',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: category,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Category'),
+                            items: const [
+                              DropdownMenuItem(value: 'university', child: Text('University Bulletin')),
+                              DropdownMenuItem(value: 'club', child: Text('Club Bulletin')),
+                              DropdownMenuItem(value: 'academic', child: Text('Academic')),
+                              DropdownMenuItem(value: 'examination', child: Text('Examination')),
+                              DropdownMenuItem(value: 'general', child: Text('General')),
+                            ],
+                            onChanged: (v) => setLocal(() => category = v ?? category),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: status,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Status'),
+                            items: const [
+                              DropdownMenuItem(value: 'published', child: Text('Published')),
+                              DropdownMenuItem(value: 'draft', child: Text('Draft')),
+                            ],
+                            onChanged: (v) => setLocal(() => status = v ?? status),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Optional Event Details (shown in card info box)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: eventDateCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Date',
+                              hintText: 'e.g. 19 October 2026',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: eventTimeCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Time',
+                              hintText: 'e.g. 9:00 AM - 1:00 PM',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: eventVenueCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Venue',
+                              hintText: 'e.g. Makmal Komputer 1, USAS',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: eventDeadlineCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Closing Date / Deadline',
+                              hintText: 'e.g. 16 October 2026',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Optional Document Attachment (PDF or Image, max 700 KB)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    final picked = await pickWebBulletinAttachment();
+                                    if (picked != null) {
+                                      setLocal(() {
+                                        pickedFile = picked;
+                                        removeExistingAttachment = false;
+                                        pickError = null;
+                                      });
+                                    }
+                                  } on FormatException catch (e) {
+                                    setLocal(() => pickError = e.message);
+                                  }
+                                },
+                                icon: const Icon(Icons.attach_file, size: 16),
+                                label: const Text('Attach PDF / Image'),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  pickedFile != null
+                                      ? '${pickedFile!.fileName} (${(pickedFile!.byteLength / 1024).round()} KB)'
+                                      : existingAttachName != null
+                                          ? 'Current: $existingAttachName'
+                                          : 'No file attached',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              if (pickedFile != null || existingAttachName != null)
+                                IconButton(
+                                  tooltip: 'Remove attachment',
+                                  onPressed: () => setLocal(() {
+                                    pickedFile = null;
+                                    removeExistingAttachment = true;
+                                    externalUrlCtrl.clear();
+                                  }),
+                                  icon: const Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (pickError != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              pickError!,
+                              style: const TextStyle(
+                                color: Color(0xFFB91C1C),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: externalUrlCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Or paste external PDF / Image URL (optional)',
+                              hintText: 'https://...',
+                              isDense: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                  onChanged: (v) => setLocal(() => category = v ?? category),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Status'),
-                  items: const [
-                    DropdownMenuItem(value: 'published', child: Text('Published')),
-                    DropdownMenuItem(value: 'draft', child: Text('Draft')),
-                  ],
-                  onChanged: (v) => setLocal(() => status = v ?? status),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Publish')),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: adminPrimaryButtonStyle(),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(isEdit ? 'Save Changes' : 'Publish'),
+              ),
+            ],
+          );
+        },
       ),
     );
+
     if (ok == true) {
+      Map<String, dynamic>? attachmentPayload;
+      if (pickedFile != null) {
+        attachmentPayload = {
+          'fileName': pickedFile!.fileName,
+          'mimeType': pickedFile!.mimeType,
+          'dataBase64': pickedFile!.dataBase64,
+        };
+      } else if (externalUrlCtrl.text.trim().isNotEmpty) {
+        final url = externalUrlCtrl.text.trim();
+        final isPdf = url.toLowerCase().contains('.pdf');
+        attachmentPayload = {
+          'fileName': externalNameCtrl.text.trim().isNotEmpty
+              ? externalNameCtrl.text.trim()
+              : (isPdf ? 'Attached Document.pdf' : 'Attached Image'),
+          'mimeType': isPdf ? 'application/pdf' : 'image/jpeg',
+          'externalUrl': url,
+        };
+      }
+
       await repository.upsertBulletin({
+        if (existing?['id'] != null) 'bulletinId': existing!['id'],
         'title': titleCtrl.text.trim(),
+        'authorLabel': authorCtrl.text.trim(),
         'body': bodyCtrl.text.trim(),
         'category': category,
         'audience': 'all_students',
         'status': status,
-        'publishDate': DateTime.now().toIso8601String().substring(0, 10),
+        'publishDate': (existing?['publishDate'] as String?) ??
+            DateTime.now().toIso8601String().substring(0, 10),
+        if (eventDateCtrl.text.trim().isNotEmpty)
+          'eventDate': eventDateCtrl.text.trim(),
+        if (eventTimeCtrl.text.trim().isNotEmpty)
+          'eventTime': eventTimeCtrl.text.trim(),
+        if (eventVenueCtrl.text.trim().isNotEmpty)
+          'eventVenue': eventVenueCtrl.text.trim(),
+        if (eventDeadlineCtrl.text.trim().isNotEmpty)
+          'eventDeadline': eventDeadlineCtrl.text.trim(),
+        if (attachmentPayload != null) 'attachment': attachmentPayload,
+        if (removeExistingAttachment && attachmentPayload == null)
+          'removeAttachment': true,
       });
       await onRefresh();
     }
+
     titleCtrl.dispose();
+    authorCtrl.dispose();
     bodyCtrl.dispose();
+    eventDateCtrl.dispose();
+    eventTimeCtrl.dispose();
+    eventVenueCtrl.dispose();
+    eventDeadlineCtrl.dispose();
+    externalUrlCtrl.dispose();
+    externalNameCtrl.dispose();
   }
 
   Future<void> _openAddCalendarDialog(BuildContext context) async {

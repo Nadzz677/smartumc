@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../../../core/firebase/smartumc_callable.dart';
 import 'attendance_repository.dart';
 import 'qr_attendance_models.dart';
 
@@ -12,7 +13,8 @@ typedef HistoryAttendanceCallable =
 Future<Map<String, dynamic>> _defaultHistoryCallable(
   Map<String, dynamic> payload,
 ) async {
-  final callable = FirebaseFunctions.instance.httpsCallable(
+  final callable = smartUmcCallable(
+    FirebaseFunctions.instance,
     'getStudentAttendanceHistory',
   );
   final response = await callable.call<dynamic>(payload);
@@ -26,7 +28,10 @@ Future<Map<String, dynamic>> _defaultHistoryCallable(
 Future<Map<String, dynamic>> _defaultSubmitCallable(
   Map<String, dynamic> payload,
 ) async {
-  final callable = FirebaseFunctions.instance.httpsCallable('submitAttendance');
+  final callable = smartUmcCallable(
+    FirebaseFunctions.instance,
+    'submitAttendance',
+  );
   final response = await callable.call<dynamic>(payload);
   final data = response.data;
   if (data is Map) {

@@ -203,3 +203,69 @@ test('validates bulletins, calendar events, academic results, and support ticket
   });
   assert.equal(ticketUpdate.status, 'resolved');
 });
+
+test('validates student avatarDataUrl and bulletin event details + PDF/image attachments', () => {
+  const validAvatar = 'data:image/jpeg;base64,' + 'A'.repeat(200);
+  const created = validateCreateStudentInput({
+    displayName: 'Aina Sofea',
+    matricNumber: 'DIT2026001',
+    password: 'DemoPassword123!',
+    avatarDataUrl: validAvatar,
+  });
+  assert.equal(created.avatarDataUrl, validAvatar);
+
+  const updated = validateUpdateStudentProfileInput({
+    studentUid: 'stu-1',
+    avatarDataUrl: validAvatar,
+  });
+  assert.equal(updated.fields.avatarDataUrl, validAvatar);
+
+  assert.throws(
+    () =>
+      validateUpdateStudentProfileInput({
+        studentUid: 'stu-1',
+        avatarDataUrl: 'data:text/html;base64,PHNjcmlwdD4=',
+      }),
+    /avatar/i,
+  );
+
+  const bulletin = validateBulletinInput({
+    title: 'Bengkel Asas Pembangunan Aplikasi',
+    body: 'Semua pelajar dijemput hadir.',
+    category: 'club',
+    audience: 'all_students',
+    authorLabel: 'KELAB TEKNOLOGI MAKLUMAT USAS',
+    status: 'published',
+    publishDate: '2026-12-26',
+    eventDate: '19 Oktober 2026',
+    eventTime: '9:00 pagi - 1:00 tengah hari',
+    eventVenue: 'Makmal Komputer 1, USAS',
+    eventDeadline: '16 Oktober 2026',
+    attachment: {
+      fileName: 'Tentatif Program.pdf',
+      mimeType: 'application/pdf',
+      dataBase64: 'JVBERi0xLjQK',
+    },
+  });
+  assert.equal(bulletin.eventDate, '19 Oktober 2026');
+  assert.equal(bulletin.eventVenue, 'Makmal Komputer 1, USAS');
+  assert.equal(bulletin.attachment.fileName, 'Tentatif Program.pdf');
+  assert.equal(bulletin.attachment.mimeType, 'application/pdf');
+  assert.equal(bulletin.attachment.type, 'pdf');
+
+  assert.throws(
+    () =>
+      validateBulletinInput({
+        title: 'Bad Attachment',
+        body: 'Should fail.',
+        category: 'university',
+        status: 'published',
+        attachment: {
+          fileName: 'malware.exe',
+          mimeType: 'application/x-msdownload',
+          dataBase64: 'TVqQ',
+        },
+      }),
+    /attachment|mime/i,
+  );
+});

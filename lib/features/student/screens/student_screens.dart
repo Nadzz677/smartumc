@@ -4,8 +4,12 @@ import '../../../core/authentication/auth_user.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/widgets/smart_umc_app_icon.dart';
+import '../../../core/media/web_file_picker.dart';
+import '../portal/student_portal_models.dart';
+import '../portal/student_portal_repository.dart';
 import '../student_routes.dart';
 import '../widgets/student_page_scaffold.dart';
+import 'document_preview_screen.dart';
 
 export '../attendance/qr_scanner_screen.dart';
 export '../home/student_home_screen.dart';
@@ -82,41 +86,78 @@ class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({
     required this.user,
     required this.onOpenSettings,
+    this.repository,
     super.key,
   });
   final AuthUser user;
   final VoidCallback onOpenSettings;
+  final StudentPortalRepository? repository;
 
   @override
-  Widget build(BuildContext context) => StudentPageScaffold(
-    title: 'Profile',
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(right: AppSpacing.md),
-        child: Center(
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceOf(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.borderOf(context)),
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: onOpenSettings,
-              tooltip: 'Settings',
-              icon: Icon(
-                Icons.settings_outlined,
-                color: AppColors.inkOf(context),
-                size: 20,
+  Widget build(BuildContext context) {
+    final stream = repository?.watchStudentProfile(user.uid);
+    return StudentPageScaffold(
+      title: 'Profile',
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.md),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceOf(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.borderOf(context)),
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                onPressed: onOpenSettings,
+                tooltip: 'Settings',
+                icon: Icon(
+                  Icons.settings_outlined,
+                  color: AppColors.inkOf(context),
+                  size: 20,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ],
-    body: _scroll([
+      ],
+      body: stream == null
+          ? _buildProfileContent(context, null)
+          : StreamBuilder<StudentProfileDetails?>(
+              stream: stream,
+              builder: (context, snapshot) =>
+                  _buildProfileContent(context, snapshot.data),
+            ),
+    );
+  }
+
+  Widget _buildProfileContent(
+    BuildContext context,
+    StudentProfileDetails? details,
+  ) {
+    final displayName =
+        details?.displayName ??
+        (user.displayName?.trim().isNotEmpty == true ? user.displayName! : null) ??
+        'Name unavailable';
+    final matric = details?.matricNumber ?? user.matricNumber ?? 'Unavailable';
+    final email = details?.contactEmail ?? details?.email ?? user.email ?? 'Unavailable';
+    final phone = details?.phone ?? 'Not provided';
+    final icNumber = details?.icNumber ?? 'Not provided';
+    final programme = details?.programme ?? 'Not available';
+    final sponsor = details?.sponsor ?? 'Not provided';
+    final guardianRows = <(String, String)>[
+      if (details?.guardianName != null) ('Name', details!.guardianName!),
+      if (details?.guardianPhone != null) ('Phone No', details!.guardianPhone!),
+      if (details?.guardianName == null && details?.guardianPhone == null)
+        ('Information', 'Not provided'),
+    ];
+
+    final avatarBytes = decodeBase64OrDataUrl(details?.avatarDataUrl);
+
+    return _scroll([
       StudentCard(
         child: Column(
           children: [
@@ -131,17 +172,29 @@ class StudentProfileScreen extends StatelessWidget {
                   width: 3,
                 ),
               ),
-              child: Icon(
-                Icons.person_outline,
-                size: 48,
-                color: AppColors.accentOf(context),
-              ),
+              clipBehavior: Clip.antiAlias,
+              child: avatarBytes != null
+                  ? Image.memory(
+                      avatarBytes,
+                      key: const ValueKey('student-profile-avatar-image'),
+                      fit: BoxFit.cover,
+                      width: 104,
+                      height: 104,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.person_outline,
+                        size: 48,
+                        color: AppColors.accentOf(context),
+                      ),
+                    )
+                  : Icon(
+                      Icons.person_outline,
+                      size: 48,
+                      color: AppColors.accentOf(context),
+                    ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              user.displayName?.trim().isNotEmpty == true
-                  ? user.displayName!
-                  : 'Name unavailable',
+              displayName,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.inkOf(context),
@@ -151,7 +204,8 @@ class StudentProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Student',
+              details?.programme ?? 'Student',
+              textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.mutedOf(context), fontSize: 14),
             ),
           ],
@@ -161,31 +215,34 @@ class StudentProfileScreen extends StatelessWidget {
         icon: Icons.person_outline,
         title: 'Student Information',
         rows: [
-          ('Matric No', user.matricNumber ?? 'Unavailable'),
-          ('Phone No', 'Not provided'),
-          ('IC No', 'Not provided'),
-          ('Email', user.email ?? 'Unavailable'),
+          ('Matric No', matric),
+          ('Phone No', phone),
+          ('IC No', icNumber),
+          ('Email', email),
         ],
       ),
-      const _ProfileSection(
+      _ProfileSection(
         icon: Icons.school_outlined,
         title: 'Academic Information',
         rows: [
-          ('Programme', 'Not available'),
-          ('Sponsor', 'Not provided'),
+          ('Programme', programme),
+          ('Sponsor', sponsor),
         ],
       ),
-      const _ProfileSection(
+      _ProfileSection(
         icon: Icons.people_outline,
         title: 'Parents & Guardians',
-        rows: [('Information', 'Not provided')],
+        rows: guardianRows,
       ),
-    ]),
-  );
+    ]);
+  }
 }
 
 class EventsScreen extends StatefulWidget {
-  const EventsScreen({super.key});
+  const EventsScreen({this.repository, super.key});
+
+  final StudentPortalRepository? repository;
+
   @override
   State<EventsScreen> createState() => _EventsScreenState();
 }
@@ -193,45 +250,369 @@ class EventsScreen extends StatefulWidget {
 class _EventsScreenState extends State<EventsScreen> {
   int _selected = 0;
 
+  void _openDocumentPreview(StudentBulletin bulletin) {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, _, _) => DocumentPreviewScreen(
+          bulletin: bulletin,
+          repository: widget.repository,
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.05, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => StudentPageScaffold(
-    title: 'Events',
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+  Widget build(BuildContext context) {
+    final stream = widget.repository?.watchPublishedBulletins();
+    return StudentPageScaffold(
+      title: 'Events',
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _BulletinTabButton(
+                    label: 'University Bulletin',
+                    selected: _selected == 0,
+                    onTap: () => setState(() => _selected = 0),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _BulletinTabButton(
+                    label: 'Club Bulletins',
+                    selected: _selected == 1,
+                    onTap: () => setState(() => _selected = 1),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (stream == null)
+              _buildEmptyState()
+            else
+              StreamBuilder<List<StudentBulletin>>(
+                stream: stream,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const StudentLoadingState();
+                  }
+                  if (snapshot.hasError) {
+                    return const StudentErrorState(
+                      message: 'Unable to load announcements right now.',
+                    );
+                  }
+                  final all = snapshot.data ?? const <StudentBulletin>[];
+                  final filtered = all
+                      .where((b) => _selected == 1 ? b.isClub : !b.isClub)
+                      .toList();
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: filtered.isEmpty
+                        ? KeyedSubtree(
+                            key: ValueKey('empty-$_selected'),
+                            child: _buildEmptyState(),
+                          )
+                        : Column(
+                            key: ValueKey('list-$_selected-${filtered.length}'),
+                            children: [
+                              for (var i = 0; i < filtered.length; i++) ...[
+                                if (i > 0)
+                                  const SizedBox(height: AppSpacing.md),
+                                _BulletinCard(
+                                  bulletin: filtered[i],
+                                  onOpenAttachment: filtered[i].hasAttachment
+                                      ? () => _openDocumentPreview(filtered[i])
+                                      : null,
+                                ),
+                              ],
+                            ],
+                          ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return StudentEmptyState(
+      title: _selected == 0 ? 'No university bulletins' : 'No club bulletins',
+      message: 'No announcements yet. Check back soon.',
+      icon: Icons.campaign_outlined,
+    );
+  }
+}
+
+class _BulletinCard extends StatelessWidget {
+  const _BulletinCard({
+    required this.bulletin,
+    this.onOpenAttachment,
+  });
+
+  final StudentBulletin bulletin;
+  final VoidCallback? onOpenAttachment;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final isClub = bulletin.isClub;
+    final accent = isClub
+        ? (isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C))
+        : AppColors.accentOf(context);
+    final accentTint = isClub
+        ? (isDark ? const Color(0xFF2E1E14) : const Color(0xFFFFF7ED))
+        : (isDark ? const Color(0xFF142A3E) : const Color(0xFFEFF8FC));
+    final accentBorder = isClub
+        ? (isDark ? const Color(0xFF5A341C) : const Color(0xFFFED7AA))
+        : (isDark ? const Color(0xFF214A6B) : const Color(0xFFBAE6FD));
+    final infoBoxBg = isDark
+        ? const Color(0xFF172231)
+        : const Color(0xFFF8FAFC);
+
+    final detailRows = <(String, String)>[
+      if (bulletin.eventDate != null) ('Date', bulletin.eventDate!),
+      if (bulletin.eventTime != null) ('Time', bulletin.eventTime!),
+      if (bulletin.eventVenue != null) ('Venue', bulletin.eventVenue!),
+      if (bulletin.eventDeadline != null) ('Deadline', bulletin.eventDeadline!),
+    ];
+
+    return StudentCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header: circular org icon + UPPERCASE organizer label + publish date
           Row(
             children: [
-              Expanded(
-                child: _BulletinTabButton(
-                  label: 'University Bulletin',
-                  selected: _selected == 0,
-                  onTap: () => setState(() => _selected = 0),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accentTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isClub ? Icons.groups_outlined : Icons.school_outlined,
+                  color: accent,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _BulletinTabButton(
-                  label: 'Club Bulletins',
-                  selected: _selected == 1,
-                  onTap: () => setState(() => _selected = 1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bulletin.authorLabel.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    if (bulletin.publishDate != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        bulletin.publishDate!,
+                        style: TextStyle(
+                          color: AppColors.mutedOf(context),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          StudentEmptyState(
-            title: _selected == 0
-                ? 'No university bulletins'
-                : 'No club bulletins',
-            message: 'No announcements yet. Check back soon.',
-            icon: Icons.campaign_outlined,
+          const SizedBox(height: 12),
+
+          // Title
+          Text(
+            bulletin.title,
+            style: TextStyle(
+              color: AppColors.inkOf(context),
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
           ),
+
+          // Full readable body
+          if (bulletin.body.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              bulletin.body,
+              style: TextStyle(
+                color: AppColors.mutedOf(context),
+                fontSize: 13.5,
+                height: 1.55,
+              ),
+            ),
+          ],
+
+          // Optional structured Figma event detail box
+          if (detailRows.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: infoBoxBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.borderOf(context)),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < detailRows.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 7),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 78,
+                          child: Text(
+                            detailRows[i].$1,
+                            style: TextStyle(
+                              color: AppColors.mutedOf(context),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            detailRows[i].$2,
+                            style: TextStyle(
+                              color: AppColors.inkOf(context),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          // Optional Figma Attachment tile -> Document Preview
+          if (bulletin.hasAttachment) ...[
+            const SizedBox(height: 14),
+            Text(
+              'ATTACHMENT',
+              style: TextStyle(
+                color: AppColors.mutedOf(context),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: ValueKey('bulletin-attachment-${bulletin.id}'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: onOpenAttachment,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentTint,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: accentBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceOf(context),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          bulletin.isPdfAttachment
+                              ? Icons.description_outlined
+                              : Icons.image_outlined,
+                          color: accent,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              bulletin.attachmentName!.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              bulletin.isPdfAttachment
+                                  ? 'PDF Document · Tap to preview'
+                                  : 'Image Attachment · Tap to preview',
+                              style: TextStyle(
+                                color: AppColors.mutedOf(context),
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: accent, size: 22),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _BulletinTabButton extends StatelessWidget {

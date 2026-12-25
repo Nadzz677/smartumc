@@ -54,14 +54,27 @@ _initializeBackend() async {
         'Firebase Emulators may only be enabled in a debug build.',
       );
     }
-    final host = _firebaseEmulatorHostOverride.isNotEmpty
+    final hasHostOverride = _firebaseEmulatorHostOverride.isNotEmpty;
+    final host = hasHostOverride
         ? _firebaseEmulatorHostOverride
         : (kIsWeb || defaultTargetPlatform != TargetPlatform.android
               ? '127.0.0.1'
               : '10.0.2.2');
-    await FirebaseAuth.instance.useAuthEmulator(host, 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
-    FirebaseFunctions.instance.useFunctionsEmulator(host, 5001);
+    await FirebaseAuth.instance.useAuthEmulator(
+      host,
+      9099,
+      automaticHostMapping: !hasHostOverride,
+    );
+    FirebaseFirestore.instance.useFirestoreEmulator(
+      host,
+      8080,
+      automaticHostMapping: !hasHostOverride,
+    );
+    FirebaseFunctions.instance.useFunctionsEmulator(
+      host,
+      5001,
+      automaticHostMapping: !hasHostOverride,
+    );
   }
 
   if (kIsWeb) {
@@ -146,7 +159,7 @@ class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
             authService: services.authService,
             academicRepository: services.academicRepository,
             settingsController: _settingsController,
-            statusTransitionDuration: const Duration(milliseconds: 900),
+            statusTransitionDuration: Duration.zero,
           );
         } else if (_failed) {
           home = Scaffold(
@@ -205,6 +218,8 @@ class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: _settingsController.themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationCurve: Curves.easeInOutCubic,
           home: AnimatedSwitcher(
             duration: const Duration(milliseconds: 350),
             switchInCurve: Curves.easeOutCubic,
@@ -267,6 +282,8 @@ class _SmartUMCAppState extends State<SmartUMCApp> {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: _settingsController.themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationCurve: Curves.easeInOutCubic,
           home: AuthenticationGate(
             authService: widget.authService,
             academicRepository: widget.academicRepository,

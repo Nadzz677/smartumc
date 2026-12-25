@@ -11,6 +11,7 @@ import '../../../core/authentication/auth_user.dart';
 import '../../../core/constants/user_role.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/qr_attendance_models.dart';
+import '../portal/student_portal_repository.dart';
 
 const debugDemoStudentUser = AuthUser(
   uid: 'debug-demo-student',
@@ -180,4 +181,10 @@ class DebugDemoAttendanceRepository implements AttendanceRepository {
           locationEvidence?.status.wireValue ?? 'not_required',
     );
   }
+}
+
+/// Debug-only offline student portal repository so Debug Student Demo stays
+/// functional without Firebase.
+class DebugDemoStudentPortalRepository extends EmptyStudentPortalRepository {
+  const DebugDemoStudentPortalRepository();
 }

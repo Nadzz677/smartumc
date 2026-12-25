@@ -29,6 +29,7 @@ class AdminUserRecord {
     this.currentSemesterId,
     this.sponsor,
     this.guardian,
+    this.avatarDataUrl,
     this.department,
     this.employmentStatus,
     this.dateJoined,
@@ -50,6 +51,7 @@ class AdminUserRecord {
   final String? currentSemesterId;
   final String? sponsor;
   final Map<String, dynamic>? guardian;
+  final String? avatarDataUrl;
   final String? department;
   final String? employmentStatus;
   final String? dateJoined;
@@ -75,6 +77,7 @@ class AdminUserRecord {
       guardian: guardianRaw is Map
           ? Map<String, dynamic>.from(guardianRaw)
           : null,
+      avatarDataUrl: map['avatarDataUrl'] as String?,
       department: map['department'] as String?,
       employmentStatus: map['employmentStatus'] as String?,
       dateJoined: map['dateJoined'] as String?,

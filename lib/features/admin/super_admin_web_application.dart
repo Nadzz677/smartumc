@@ -85,6 +85,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   );
 
   bool _loading = true;
+  bool _refreshing = false;
   String? _error;
 
   @override
@@ -100,40 +101,72 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   }
 
   Future<void> _loadAll() async {
+    final hasOverview = _overview != null;
     setState(() {
-      _loading = true;
+      _loading = !hasOverview;
+      _refreshing = hasOverview;
       _error = null;
     });
     try {
-      final results = await Future.wait<dynamic>([
-        _repository.getDashboardOverview(),
-        _repository.listUsers(
-          role: 'student',
-          search: _studentSearchCtrl.text,
-          status: _studentStatusFilter == 'all' ? null : _studentStatusFilter,
-        ),
-        _repository.listUsers(role: 'lecturer'),
-        _repository.loadPortalCatalog(),
-        if (_isSuperAdmin) _repository.listUsers(role: 'admin'),
-        if (_isSuperAdmin) _repository.listAuditLogs(),
-      ]);
+      final overviewFuture = _repository.getDashboardOverview().then((value) {
+        if (!mounted) return;
+        setState(() {
+          _overview = value;
+          _loading = false;
+        });
+      });
+
+      final studentsFuture = _repository
+          .listUsers(
+            role: 'student',
+            search: _studentSearchCtrl.text,
+            status: _studentStatusFilter == 'all' ? null : _studentStatusFilter,
+          )
+          .then((value) {
+        if (!mounted) return;
+        setState(() => _studentsResult = value);
+      });
+
+      final lecturersFuture =
+          _repository.listUsers(role: 'lecturer').then((value) {
+        if (!mounted) return;
+        setState(() => _lecturers = value.users);
+      });
+
+      final catalogFuture = _repository.loadPortalCatalog().then((value) {
+        if (!mounted) return;
+        setState(() => _catalog = value);
+      });
+
+      final extraFutures = <Future<void>>[
+        overviewFuture,
+        studentsFuture,
+        lecturersFuture,
+        catalogFuture,
+        if (_isSuperAdmin)
+          _repository.listUsers(role: 'admin').then((value) {
+            if (!mounted) return;
+            setState(() => _admins = value.users);
+          }),
+        if (_isSuperAdmin)
+          _repository.listAuditLogs().then((value) {
+            if (!mounted) return;
+            setState(() => _auditLogs = value);
+          }),
+      ];
+
+      await Future.wait(extraFutures);
       if (!mounted) return;
       setState(() {
-        _overview = results[0] as AdminDashboardOverview;
-        _studentsResult = results[1] as AdminUserListResult;
-        _lecturers = (results[2] as AdminUserListResult).users;
-        _catalog = results[3] as AdminPortalCatalog;
-        if (_isSuperAdmin) {
-          _admins = (results[4] as AdminUserListResult).users;
-          _auditLogs = results[5] as List<Map<String, dynamic>>;
-        }
         _loading = false;
+        _refreshing = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Unable to load administration data: $e';
         _loading = false;
+        _refreshing = false;
       });
     }
   }
@@ -163,6 +196,12 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
             child: Column(
               children: [
                 _buildTopBar(sectionTitle, adminName),
+                if (_refreshing)
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    color: kAdminPrimaryBlue,
+                    backgroundColor: Color(0xFFE2E8F0),
+                  ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(28),

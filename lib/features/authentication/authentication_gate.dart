@@ -23,7 +23,7 @@ class AuthenticationGate extends StatefulWidget {
     required this.authService,
     required this.academicRepository,
     this.settingsController,
-    this.statusTransitionDuration = const Duration(milliseconds: 900),
+    this.statusTransitionDuration = Duration.zero,
     super.key,
   });
 
@@ -141,6 +141,7 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
         authService: DebugDemoAuthService(onExitDemo: _exitDebugDemo),
         academicRepository: DebugDemoAcademicRepository(),
         attendanceRepository: DebugDemoAttendanceRepository(),
+        portalRepository: const DebugDemoStudentPortalRepository(),
         settingsController: widget.settingsController,
       );
     }
