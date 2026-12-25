@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -18,13 +17,11 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     required this.authService,
     this.message,
-    this.onEnterStudentDemo,
     super.key,
   });
 
   final AuthService authService;
   final String? message;
-  final VoidCallback? onEnterStudentDemo;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -206,7 +203,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 label: 'Password',
                 hint: 'Enter your password',
                 controller: _passwordController,
-                leadingAsset: 'assets/design/login/lock_icon.svg',
+                leadingIcon: const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 20,
+                  color: Color(0xFF5A7A9A),
+                ),
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
@@ -216,15 +217,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: () => setState(() {
                     _obscurePassword = !_obscurePassword;
                   }),
-                  icon: _obscurePassword
-                      ? SvgPicture.asset(
-                          'assets/design/login/eye_off.svg',
-                          width: 20,
-                          height: 44,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                        )
-                      : const Icon(Icons.visibility_outlined),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 20,
+                    color: const Color(0xFF5A7A9A),
+                  ),
                 ),
                 validator: (value) => value == null || value.isEmpty
                     ? 'Enter your password.'
@@ -289,15 +288,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.body, fontSize: 11),
               ),
-              if (kDebugMode && widget.onEnterStudentDemo != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
-                  key: const ValueKey('login-debug-student-demo'),
-                  onPressed: _busy ? null : widget.onEnterStudentDemo,
-                  icon: const Icon(Icons.play_arrow_outlined, size: 18),
-                  label: const Text('Preview Student Demo (Debug Only)'),
-                ),
-              ],
             ],
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/media/web_file_picker.dart';
+import 'admin_form_modal.dart';
 import 'admin_models.dart';
 import 'admin_repository.dart';
 
@@ -277,20 +278,25 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
             ),
           ],
           Wrap(
-            spacing: 20,
-            runSpacing: 20,
+            spacing: 24,
+            runSpacing: 24,
             children: [
               SizedBox(
-                width: 520,
+                width: 540,
                 child: adminSurfaceCard(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'A. Student Information',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
                       _AdminAvatarPickerRow(
                         displayName: _nameCtrl.text.trim().isEmpty
                             ? 'S'
@@ -306,168 +312,223 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                             ? null
                             : () => setState(() => _avatarDataUrl = null),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
                       _field(
                         controller: _nameCtrl,
-                        label: 'Full Name *',
+                        label: 'Full Name',
                         hint: 'e.g. Aina Sofea',
                         required: true,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       _field(
                         controller: _matricCtrl,
-                        label: 'Matric Number *',
+                        label: 'Matric Number',
                         hint: 'e.g. DIT2026005',
                         required: true,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       _field(
                         controller: _emailCtrl,
                         label: 'Contact Email (synthetic)',
                         hint: 'e.g. student@example.com',
                       ),
-                      const SizedBox(height: 12),
-                      _field(
-                        controller: _phoneCtrl,
-                        label: 'Phone Number (synthetic)',
-                        hint: 'e.g. +60 12-000 0005',
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        controller: _icCtrl,
-                        label: 'Masked IC Number (optional)',
-                        hint: 'e.g. ••••••-••-0005',
+                      const SizedBox(height: 16),
+                      AdminModalRow(
+                        left: _field(
+                          controller: _phoneCtrl,
+                          label: 'Phone Number',
+                          hint: 'e.g. +60 12-000 0005',
+                        ),
+                        right: _field(
+                          controller: _icCtrl,
+                          label: 'Masked IC (optional)',
+                          hint: 'e.g. ••••••-••-0005',
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               SizedBox(
-                width: 520,
+                width: 540,
                 child: adminSurfaceCard(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'B. Academic & Account Provisioning',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 14),
-                      DropdownButtonFormField<String>(
-                        initialValue: _programme,
-                        decoration: _inputDeco('Programme'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'Diploma in Information Technology',
-                            child: Text('Diploma in Information Technology'),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => _programme = v ?? _programme),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _academicStatus,
-                        decoration: _inputDeco('Academic Status'),
-                        items: const [
-                          DropdownMenuItem(value: 'enrolled', child: Text('Enrolled')),
-                          DropdownMenuItem(value: 'on_leave', child: Text('On Leave')),
-                          DropdownMenuItem(value: 'graduated', child: Text('Graduated')),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _academicStatus = v ?? 'enrolled'),
-                      ),
-                      const SizedBox(height: 12),
-                      if (widget.semesters.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          initialValue: _semesterId,
-                          decoration: _inputDeco('Current Semester'),
-                          items: widget.semesters
-                              .map(
-                                (s) => DropdownMenuItem(
-                                  value: s['id'] as String,
-                                  child: Text((s['displayName'] as String?) ?? s['id'] as String),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) => setState(() => _semesterId = v),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
                         ),
-                      const SizedBox(height: 12),
+                      ),
+                      const SizedBox(height: 18),
+                      AdminLabeledField(
+                        label: 'Programme',
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _programme,
+                          isExpanded: true,
+                          decoration: adminInputDecoration(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'Diploma in Information Technology',
+                              child: Text('Diploma in Information Technology'),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _programme = v ?? _programme),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      AdminModalRow(
+                        left: AdminLabeledField(
+                          label: 'Academic Status',
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _academicStatus,
+                            isExpanded: true,
+                            decoration: adminInputDecoration(),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'enrolled',
+                                child: Text('Enrolled'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'on_leave',
+                                child: Text('On Leave'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'graduated',
+                                child: Text('Graduated'),
+                              ),
+                            ],
+                            onChanged: (v) => setState(
+                              () => _academicStatus = v ?? 'enrolled',
+                            ),
+                          ),
+                        ),
+                        right: AdminLabeledField(
+                          label: 'Account Status',
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _accountStatus,
+                            isExpanded: true,
+                            decoration: adminInputDecoration(),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'active',
+                                child: Text('Active'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'inactive',
+                                child: Text('Inactive'),
+                              ),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _accountStatus = v ?? 'active'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (widget.semesters.isNotEmpty) ...[
+                        AdminLabeledField(
+                          label: 'Current Semester',
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _semesterId,
+                            isExpanded: true,
+                            decoration: adminInputDecoration(),
+                            items: widget.semesters
+                                .map(
+                                  (s) => DropdownMenuItem(
+                                    value: s['id'] as String,
+                                    child: Text(
+                                      (s['displayName'] as String?) ??
+                                          s['id'] as String,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) => setState(() => _semesterId = v),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       _field(
                         controller: _sponsorCtrl,
                         label: 'Sponsor (optional)',
                         hint: 'e.g. PTPTN',
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: _field(
                               controller: _passwordCtrl,
-                              label: 'Initial Synthetic Password * (Auth only)',
+                              label: 'Initial Synthetic Password (Auth only)',
                               hint: 'Min. 6 characters',
                               required: true,
                               minLength: 6,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           OutlinedButton(
                             onPressed: _generateSyntheticPassword,
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                             child: const Text('Generate'),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _accountStatus,
-                        decoration: _inputDeco('Account Status'),
-                        items: const [
-                          DropdownMenuItem(value: 'active', child: Text('Active')),
-                          DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _accountStatus = v ?? 'active'),
                       ),
                     ],
                   ),
                 ),
               ),
               SizedBox(
-                width: 520,
+                width: 540,
                 child: adminSurfaceCard(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'C. Parent / Guardian Information (Optional)',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
                       ),
-                      const SizedBox(height: 14),
-                      _field(
-                        controller: _guardianNameCtrl,
-                        label: 'Guardian Name',
-                        hint: 'e.g. Nadia Sofea',
+                      const SizedBox(height: 18),
+                      AdminModalRow(
+                        left: _field(
+                          controller: _guardianNameCtrl,
+                          label: 'Guardian Name',
+                          hint: 'e.g. Nadia Sofea',
+                        ),
+                        right: _field(
+                          controller: _guardianRelCtrl,
+                          label: 'Relationship',
+                          hint: 'e.g. Mother / Father',
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      _field(
-                        controller: _guardianRelCtrl,
-                        label: 'Relationship',
-                        hint: 'e.g. Mother / Father',
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        controller: _guardianPhoneCtrl,
-                        label: 'Guardian Phone',
-                        hint: 'e.g. +60 12-000 1005',
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        controller: _guardianEmailCtrl,
-                        label: 'Guardian Email',
-                        hint: 'e.g. guardian@example.com',
+                      const SizedBox(height: 16),
+                      AdminModalRow(
+                        left: _field(
+                          controller: _guardianPhoneCtrl,
+                          label: 'Guardian Phone',
+                          hint: 'e.g. +60 12-000 1005',
+                        ),
+                        right: _field(
+                          controller: _guardianEmailCtrl,
+                          label: 'Guardian Email',
+                          hint: 'e.g. guardian@example.com',
+                        ),
                       ),
                     ],
                   ),
@@ -475,9 +536,9 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           adminSurfaceCard(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -492,6 +553,12 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                   children: [
                     OutlinedButton(
                       onPressed: _saving ? null : widget.onCancel,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(100, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 12),
@@ -520,12 +587,6 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
     );
   }
 
-  InputDecoration _inputDeco(String label) => InputDecoration(
-        labelText: label,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        isDense: true,
-      );
-
   Widget _field({
     required TextEditingController controller,
     required String label,
@@ -533,22 +594,21 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
     bool required = false,
     int minLength = 0,
   }) {
-    return TextFormField(
-      controller: controller,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        isDense: true,
+    return AdminLabeledField(
+      label: label,
+      requiredField: required,
+      child: TextFormField(
+        controller: controller,
+        decoration: adminInputDecoration(hintText: hint),
+        validator: (value) {
+          final trimmed = value?.trim() ?? '';
+          if (required && trimmed.isEmpty) return 'Required';
+          if (minLength > 0 && trimmed.length < minLength) {
+            return 'At least $minLength characters required';
+          }
+          return null;
+        },
       ),
-      validator: (value) {
-        final trimmed = value?.trim() ?? '';
-        if (required && trimmed.isEmpty) return 'Required';
-        if (minLength > 0 && trimmed.length < minLength) {
-          return 'At least $minLength characters required';
-        }
-        return null;
-      },
     );
   }
 }
@@ -559,12 +619,16 @@ class AdminStudentProfileView extends StatefulWidget {
     required this.repository,
     required this.studentUid,
     required this.onBack,
+    this.initialStudent,
+    this.initialEnrollments,
     super.key,
   });
 
   final AdminRepository repository;
   final String studentUid;
   final VoidCallback onBack;
+  final AdminUserRecord? initialStudent;
+  final List<Map<String, dynamic>>? initialEnrollments;
 
   @override
   State<AdminStudentProfileView> createState() =>
@@ -579,27 +643,40 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialStudent != null) {
+      _detail = AdminStudentProfileDetail(
+        student: widget.initialStudent!,
+        enrollments: widget.initialEnrollments ?? const [],
+      );
+      _loading = false;
+    }
     _load();
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    final hasCached = _detail != null;
+    if (!hasCached) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final detail = await widget.repository.getStudentProfile(widget.studentUid);
       if (!mounted) return;
       setState(() {
         _detail = detail;
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _error = 'Unable to load student profile: $e';
-        _loading = false;
-      });
+      if (!hasCached) {
+        setState(() {
+          _error = 'Unable to load student profile: $e';
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -647,71 +724,80 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
     var avatarDataUrl = student.avatarDataUrl;
     var avatarChanged = false;
 
-    final saved = await showDialog<bool>(
+    final saved = await showAdminFormModal<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('Edit Student Profile'),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _AdminAvatarPickerRow(
-                  displayName: nameCtrl.text.trim().isEmpty
-                      ? student.displayName
-                      : nameCtrl.text.trim(),
-                  avatarDataUrl: avatarDataUrl,
-                  onPick: () async {
-                    final picked = await pickWebAvatarDataUrl();
-                    if (picked != null) {
-                      setLocal(() {
-                        avatarDataUrl = picked;
+        builder: (context, setLocal) => AdminFormModal(
+          title: 'Edit Student Profile',
+          subtitle:
+              'Update student contact details, sponsor, and circular profile photo.',
+          icon: Icons.person_outline,
+          primaryLabel: 'Save Changes',
+          onSubmit: () => Navigator.pop(context, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _AdminAvatarPickerRow(
+                displayName: nameCtrl.text.trim().isEmpty
+                    ? student.displayName
+                    : nameCtrl.text.trim(),
+                avatarDataUrl: avatarDataUrl,
+                onPick: () async {
+                  final picked = await pickWebAvatarDataUrl();
+                  if (picked != null) {
+                    setLocal(() {
+                      avatarDataUrl = picked;
+                      avatarChanged = true;
+                    });
+                  }
+                },
+                onClear: avatarDataUrl == null
+                    ? null
+                    : () => setLocal(() {
+                        avatarDataUrl = null;
                         avatarChanged = true;
-                      });
-                    }
-                  },
-                  onClear: avatarDataUrl == null
-                      ? null
-                      : () => setLocal(() {
-                          avatarDataUrl = null;
-                          avatarChanged = true;
-                        }),
-                ),
-                const SizedBox(height: 14),
-                TextField(
+                      }),
+              ),
+              const SizedBox(height: 18),
+              AdminLabeledField(
+                label: 'Full Name',
+                requiredField: true,
+                child: TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Full Name'),
+                  decoration: adminInputDecoration(hintText: 'Student full name'),
                 ),
-                const SizedBox(height: 10),
-                TextField(
+              ),
+              const SizedBox(height: 16),
+              AdminLabeledField(
+                label: 'Contact Email',
+                child: TextField(
                   controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Contact Email'),
+                  decoration: adminInputDecoration(
+                    hintText: 'e.g. student@example.com',
+                  ),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Phone Number',
+                  child: TextField(
+                    controller: phoneCtrl,
+                    decoration: adminInputDecoration(
+                      hintText: 'e.g. +60 12-000 0000',
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: sponsorCtrl,
-                  decoration: const InputDecoration(labelText: 'Sponsor'),
+                right: AdminLabeledField(
+                  label: 'Sponsor',
+                  child: TextField(
+                    controller: sponsorCtrl,
+                    decoration: adminInputDecoration(hintText: 'e.g. PTPTN'),
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: adminPrimaryButtonStyle(),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save Changes'),
-            ),
-          ],
         ),
       ),
     );

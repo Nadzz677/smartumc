@@ -38,15 +38,17 @@ class StudentBottomNavigation extends StatelessWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOutCubic,
+            child: Container(
               height: 66,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               decoration: BoxDecoration(
                 color: AppColors.surfaceOf(context),
                 borderRadius: BorderRadius.circular(32),
-                border: isDark ? Border.all(color: AppColors.darkBorder) : null,
+                border: Border.all(
+                  color: isDark
+                      ? AppColors.borderOf(context)
+                      : Colors.transparent,
+                ),
                 boxShadow: isDark
                     ? null
                     : [

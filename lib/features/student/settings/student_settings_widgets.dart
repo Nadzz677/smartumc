@@ -25,9 +25,7 @@ class SettingsScaffold extends StatelessWidget {
       backgroundColor: AppColors.backgroundOf(context),
       body: Column(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOutCubic,
+          Container(
             width: double.infinity,
             decoration: BoxDecoration(
               color: AppColors.surfaceOf(context),
@@ -40,11 +38,13 @@ class SettingsScaffold extends StatelessWidget {
                         offset: Offset.zero,
                       ),
                     ],
-              border: AppColors.isDark(context)
-                  ? const Border(
-                      bottom: BorderSide(color: AppColors.darkBorder),
-                    )
-                  : null,
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.isDark(context)
+                      ? AppColors.borderOf(context)
+                      : Colors.transparent,
+                ),
+              ),
             ),
             child: SafeArea(
               bottom: false,
@@ -156,16 +156,12 @@ class SettingsSurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOutCubic,
+    return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark
-              ? AppColors.darkBorder
-              : AppColors.divider.withValues(alpha: 0.55),
+          color: AppColors.borderOf(context).withValues(alpha: isDark ? 1 : 0.55),
         ),
         boxShadow: isDark
             ? null

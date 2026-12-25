@@ -76,7 +76,6 @@ void main() {
   Future<void> pumpLogin(
     WidgetTester tester, {
     Size size = const Size(393, 852),
-    VoidCallback? onEnterStudentDemo,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -85,30 +84,33 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: LoginScreen(
-          authService: authService,
-          onEnterStudentDemo: onEnterStudentDemo,
-        ),
+        home: LoginScreen(authService: authService),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows Figma student login without forgot password or staff mode', (
-    tester,
-  ) async {
-    await pumpLogin(tester, onEnterStudentDemo: () {});
+  testWidgets(
+    'shows Figma student login without forgot password, staff mode, or debug demo',
+    (tester) async {
+      await pumpLogin(tester);
 
-    expect(find.text('SmartUMC'), findsOneWidget);
-    expect(find.text('Welcome Back'), findsOneWidget);
-    expect(find.text('Matric Number'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(find.text('05-7732 311 | 05-7732 601'), findsOneWidget);
-    expect(find.text('Forgot Password?'), findsNothing);
-    expect(find.text('Lecturer / staff sign-in'), findsNothing);
-    expect(find.byKey(const ValueKey('login-debug-student-demo')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('SmartUMC'), findsOneWidget);
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Matric Number'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('05-7732 311 | 05-7732 601'), findsOneWidget);
+      expect(find.text('Forgot Password?'), findsNothing);
+      expect(find.text('Lecturer / staff sign-in'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('login-debug-student-demo')),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('validates matric and password before calling authentication', (
     tester,
@@ -141,14 +143,19 @@ void main() {
     expect(repository.studentPassword, 'synthetic-pass');
   });
 
-  testWidgets('student demo button triggers callback without overflow', (
+  testWidgets('password visibility eye toggle matches obscured state cleanly', (
     tester,
   ) async {
-    var entered = false;
-    await pumpLogin(tester, onEnterStudentDemo: () => entered = true);
+    await pumpLogin(tester);
 
-    await tester.tap(find.byKey(const ValueKey('login-debug-student-demo')));
-    expect(entered, isTrue);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+    await tester.pump();
+
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

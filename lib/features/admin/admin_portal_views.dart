@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/media/web_file_picker.dart';
+import 'admin_form_modal.dart';
 import 'admin_models.dart';
 import 'admin_repository.dart';
 import 'admin_student_views.dart';
@@ -507,29 +508,63 @@ class AdminPortalSectionView extends StatelessWidget {
     final staffIdCtrl = TextEditingController();
     final pwCtrl = TextEditingController(text: 'DemoPassword123!');
     final deptCtrl = TextEditingController(text: 'Information Technology');
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add New Lecturer'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
-              const SizedBox(height: 10),
-              TextField(controller: staffIdCtrl, decoration: const InputDecoration(labelText: 'Staff ID (e.g. UMC-L1021)')),
-              const SizedBox(height: 10),
-              TextField(controller: deptCtrl, decoration: const InputDecoration(labelText: 'Department')),
-              const SizedBox(height: 10),
-              TextField(controller: pwCtrl, decoration: const InputDecoration(labelText: 'Initial Synthetic Password')),
-            ],
-          ),
+      builder: (ctx) => AdminFormModal(
+        title: 'Add New Lecturer',
+        subtitle:
+            'Provision a faculty profile and login credentials for the Lecturer Portal.',
+        icon: Icons.school_outlined,
+        primaryLabel: 'Save Lecturer',
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AdminLabeledField(
+              label: 'Full Name',
+              requiredField: true,
+              child: TextField(
+                controller: nameCtrl,
+                decoration: adminInputDecoration(
+                  hintText: 'e.g. Dr. Amir Hassan',
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            AdminModalRow(
+              left: AdminLabeledField(
+                label: 'Staff ID',
+                requiredField: true,
+                child: TextField(
+                  controller: staffIdCtrl,
+                  decoration: adminInputDecoration(hintText: 'e.g. UMC-L1021'),
+                ),
+              ),
+              right: AdminLabeledField(
+                label: 'Department',
+                child: TextField(
+                  controller: deptCtrl,
+                  decoration: adminInputDecoration(
+                    hintText: 'e.g. Information Technology',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            AdminLabeledField(
+              label: 'Initial Synthetic Password',
+              requiredField: true,
+              child: TextField(
+                controller: pwCtrl,
+                decoration: adminInputDecoration(
+                  hintText: 'Minimum 6 characters',
+                  helperText:
+                      'Stored only in Firebase Authentication, never in Firestore.',
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Lecturer')),
-        ],
       ),
     );
     if (ok == true) {
@@ -551,27 +586,50 @@ class AdminPortalSectionView extends StatelessWidget {
     final codeCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final creditsCtrl = TextEditingController(text: '3');
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Course'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Course Code (e.g. ITC2013)')),
-              const SizedBox(height: 10),
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Course Name')),
-              const SizedBox(height: 10),
-              TextField(controller: creditsCtrl, decoration: const InputDecoration(labelText: 'Credit Hours')),
-            ],
-          ),
+      builder: (ctx) => AdminFormModal(
+        title: 'Add Course',
+        subtitle:
+            'Register a new Diploma in Information Technology course into the catalogue.',
+        icon: Icons.menu_book_outlined,
+        primaryLabel: 'Save Course',
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AdminModalRow(
+              left: AdminLabeledField(
+                label: 'Course Code',
+                requiredField: true,
+                child: TextField(
+                  controller: codeCtrl,
+                  decoration: adminInputDecoration(hintText: 'e.g. ITC2013'),
+                ),
+              ),
+              right: AdminLabeledField(
+                label: 'Credit Hours',
+                requiredField: true,
+                child: TextField(
+                  controller: creditsCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: adminInputDecoration(hintText: 'e.g. 3'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            AdminLabeledField(
+              label: 'Course Name',
+              requiredField: true,
+              child: TextField(
+                controller: nameCtrl,
+                decoration: adminInputDecoration(
+                  hintText: 'e.g. Mobile Application Development',
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Course')),
-        ],
       ),
     );
     if (ok == true) {
@@ -591,40 +649,66 @@ class AdminPortalSectionView extends StatelessWidget {
     if (students.isEmpty || catalog.offerings.isEmpty) return;
     var selectedStudent = students.first.uid;
     var selectedOffering = catalog.offerings.first['id'] as String;
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Assign Student Enrollment'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
+        builder: (ctx, setLocal) => AdminFormModal(
+          title: 'Assign Student Enrollment',
+          subtitle:
+              'Enroll a student into an active course offering and timetable group.',
+          icon: Icons.assignment_outlined,
+          primaryLabel: 'Assign Enrollment',
+          onSubmit: () => Navigator.pop(ctx, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminLabeledField(
+                label: 'Student',
+                requiredField: true,
+                child: DropdownButtonFormField<String>(
                   initialValue: selectedStudent,
-                  decoration: const InputDecoration(labelText: 'Student'),
+                  isExpanded: true,
+                  decoration: adminInputDecoration(),
                   items: students
-                      .map((s) => DropdownMenuItem(value: s.uid, child: Text('${s.displayName} (${s.matricNumber ?? s.uid})')))
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s.uid,
+                          child: Text(
+                            '${s.displayName} (${s.matricNumber ?? s.uid})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
                       .toList(),
-                  onChanged: (v) => setLocal(() => selectedStudent = v ?? selectedStudent),
+                  onChanged: (v) =>
+                      setLocal(() => selectedStudent = v ?? selectedStudent),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
+              ),
+              const SizedBox(height: 16),
+              AdminLabeledField(
+                label: 'Course Offering',
+                requiredField: true,
+                child: DropdownButtonFormField<String>(
                   initialValue: selectedOffering,
-                  decoration: const InputDecoration(labelText: 'Course Offering'),
+                  isExpanded: true,
+                  decoration: adminInputDecoration(),
                   items: catalog.offerings
-                      .map((o) => DropdownMenuItem(value: o['id'] as String, child: Text(o['id'] as String)))
+                      .map(
+                        (o) => DropdownMenuItem(
+                          value: o['id'] as String,
+                          child: Text(
+                            o['id'] as String,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
                       .toList(),
-                  onChanged: (v) => setLocal(() => selectedOffering = v ?? selectedOffering),
+                  onChanged: (v) =>
+                      setLocal(() => selectedOffering = v ?? selectedOffering),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Assign')),
-          ],
         ),
       ),
     );
@@ -639,7 +723,11 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Future<void> _openAddOfferingDialog(BuildContext context) async {
-    if (catalog.courses.isEmpty || catalog.semesters.isEmpty || lecturers.isEmpty) return;
+    if (catalog.courses.isEmpty ||
+        catalog.semesters.isEmpty ||
+        lecturers.isEmpty) {
+      return;
+    }
     var courseId = catalog.courses.first['id'] as String;
     var semesterId = catalog.semesters.first['id'] as String;
     var lecturerUid = lecturers.first.uid;
@@ -648,62 +736,151 @@ class AdminPortalSectionView extends StatelessWidget {
     final startCtrl = TextEditingController(text: '09:00');
     final endCtrl = TextEditingController(text: '11:00');
     final venueCtrl = TextEditingController(text: 'Makmal Komputer 2');
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Class Slot'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: courseId,
-                    decoration: const InputDecoration(labelText: 'Course'),
-                    items: catalog.courses.map((c) => DropdownMenuItem(value: c['id'] as String, child: Text((c['courseName'] as String?) ?? c['id'] as String))).toList(),
-                    onChanged: (v) => setLocal(() => courseId = v ?? courseId),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
+        builder: (ctx, setLocal) => AdminFormModal(
+          title: 'Add Class Slot',
+          subtitle:
+              'Schedule a recurring weekly lecture or lab slot for a course offering.',
+          icon: Icons.calendar_today_outlined,
+          primaryLabel: 'Save Class Slot',
+          maxWidth: 640,
+          onSubmit: () => Navigator.pop(ctx, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminLabeledField(
+                label: 'Course',
+                requiredField: true,
+                child: DropdownButtonFormField<String>(
+                  initialValue: courseId,
+                  isExpanded: true,
+                  decoration: adminInputDecoration(),
+                  items: catalog.courses
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c['id'] as String,
+                          child: Text(
+                            (c['courseName'] as String?) ?? c['id'] as String,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setLocal(() => courseId = v ?? courseId),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Semester',
+                  requiredField: true,
+                  child: DropdownButtonFormField<String>(
                     initialValue: semesterId,
-                    decoration: const InputDecoration(labelText: 'Semester'),
-                    items: catalog.semesters.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text((s['displayName'] as String?) ?? s['id'] as String))).toList(),
-                    onChanged: (v) => setLocal(() => semesterId = v ?? semesterId),
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: catalog.semesters
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s['id'] as String,
+                            child: Text(
+                              (s['displayName'] as String?) ??
+                                  s['id'] as String,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) =>
+                        setLocal(() => semesterId = v ?? semesterId),
                   ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
+                ),
+                right: AdminLabeledField(
+                  label: 'Assigned Lecturer',
+                  requiredField: true,
+                  child: DropdownButtonFormField<String>(
                     initialValue: lecturerUid,
-                    decoration: const InputDecoration(labelText: 'Lecturer'),
-                    items: lecturers.map((l) => DropdownMenuItem(value: l.uid, child: Text(l.displayName))).toList(),
-                    onChanged: (v) => setLocal(() => lecturerUid = v ?? lecturerUid),
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: lecturers
+                        .map(
+                          (l) => DropdownMenuItem(
+                            value: l.uid,
+                            child: Text(
+                              l.displayName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) =>
+                        setLocal(() => lecturerUid = v ?? lecturerUid),
                   ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
+                ),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Day of Week',
+                  requiredField: true,
+                  child: DropdownButtonFormField<String>(
                     initialValue: day,
-                    decoration: const InputDecoration(labelText: 'Day'),
-                    items: const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: const [
+                      'Monday',
+                      'Tuesday',
+                      'Wednesday',
+                      'Thursday',
+                      'Friday',
+                    ]
                         .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                         .toList(),
                     onChanged: (v) => setLocal(() => day = v ?? day),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(controller: groupCtrl, decoration: const InputDecoration(labelText: 'Group (e.g. G01)')),
-                  const SizedBox(height: 10),
-                  TextField(controller: startCtrl, decoration: const InputDecoration(labelText: 'Start Time (HH:MM)')),
-                  const SizedBox(height: 10),
-                  TextField(controller: endCtrl, decoration: const InputDecoration(labelText: 'End Time (HH:MM)')),
-                  const SizedBox(height: 10),
-                  TextField(controller: venueCtrl, decoration: const InputDecoration(labelText: 'Venue')),
-                ],
+                ),
+                right: AdminLabeledField(
+                  label: 'Class Group',
+                  requiredField: true,
+                  child: TextField(
+                    controller: groupCtrl,
+                    decoration: adminInputDecoration(hintText: 'e.g. G01'),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Start Time (HH:MM)',
+                  requiredField: true,
+                  child: TextField(
+                    controller: startCtrl,
+                    decoration: adminInputDecoration(hintText: '09:00'),
+                  ),
+                ),
+                right: AdminLabeledField(
+                  label: 'End Time (HH:MM)',
+                  requiredField: true,
+                  child: TextField(
+                    controller: endCtrl,
+                    decoration: adminInputDecoration(hintText: '11:00'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AdminLabeledField(
+                label: 'Venue / Lecture Hall',
+                requiredField: true,
+                child: TextField(
+                  controller: venueCtrl,
+                  decoration: adminInputDecoration(
+                    hintText: 'e.g. Makmal Komputer 2',
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Slot')),
-          ],
         ),
       ),
     );
@@ -763,253 +940,298 @@ class AdminPortalSectionView extends StatelessWidget {
       text: (existing?['attachmentName'] as String?) ?? '',
     );
 
-    const validCategories = ['university', 'club', 'academic', 'examination', 'general'];
+    const validCategories = [
+      'university',
+      'club',
+      'academic',
+      'examination',
+      'general',
+    ];
     final existingCat = (existing?['category'] as String?) ?? 'university';
-    var category = validCategories.contains(existingCat) ? existingCat : 'university';
-    var status = (existing?['status'] as String?) == 'draft' ? 'draft' : 'published';
+    var category = validCategories.contains(existingCat)
+        ? existingCat
+        : 'university';
+    var status = (existing?['status'] as String?) == 'draft'
+        ? 'draft'
+        : 'published';
     PickedWebFile? pickedFile;
     var removeExistingAttachment = false;
     String? pickError;
 
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           final existingAttachName = removeExistingAttachment
               ? null
               : (existing?['attachmentName'] as String?);
-          return AlertDialog(
-            title: Text(isEdit ? 'Edit Announcement' : 'New Announcement'),
-            content: SizedBox(
-              width: 520,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'Title *'),
+          return AdminFormModal(
+            title: isEdit ? 'Edit Announcement' : 'New Announcement',
+            subtitle:
+                'Published announcements sync immediately to the Student app Events tab.',
+            icon: Icons.campaign_outlined,
+            primaryLabel: isEdit ? 'Save Changes' : 'Publish Announcement',
+            maxWidth: 660,
+            onSubmit: () => Navigator.pop(ctx, true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdminLabeledField(
+                  label: 'Announcement Title',
+                  requiredField: true,
+                  child: TextField(
+                    controller: titleCtrl,
+                    decoration: adminInputDecoration(
+                      hintText: 'e.g. IT Club Flutter & Firebase Workshop',
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: authorCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Organizer / Department Label',
-                        hintText: 'e.g. KELAB TEKNOLOGI MAKLUMAT USAS',
-                      ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AdminLabeledField(
+                  label: 'Organizer / Department Label',
+                  child: TextField(
+                    controller: authorCtrl,
+                    decoration: adminInputDecoration(
+                      hintText: 'e.g. KELAB TEKNOLOGI MAKLUMAT USAS',
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: bodyCtrl,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Announcement Content *',
-                      ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AdminLabeledField(
+                  label: 'Announcement Content',
+                  requiredField: true,
+                  child: TextField(
+                    controller: bodyCtrl,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: adminInputDecoration(
+                      hintText: 'Write the announcement details for students...',
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: category,
-                            isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Category'),
-                            items: const [
-                              DropdownMenuItem(value: 'university', child: Text('University Bulletin')),
-                              DropdownMenuItem(value: 'club', child: Text('Club Bulletin')),
-                              DropdownMenuItem(value: 'academic', child: Text('Academic')),
-                              DropdownMenuItem(value: 'examination', child: Text('Examination')),
-                              DropdownMenuItem(value: 'general', child: Text('General')),
-                            ],
-                            onChanged: (v) => setLocal(() => category = v ?? category),
-                          ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AdminModalRow(
+                  left: AdminLabeledField(
+                    label: 'Category',
+                    child: DropdownButtonFormField<String>(
+                      initialValue: category,
+                      isExpanded: true,
+                      decoration: adminInputDecoration(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'university',
+                          child: Text('University Bulletin'),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: status,
-                            isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Status'),
-                            items: const [
-                              DropdownMenuItem(value: 'published', child: Text('Published')),
-                              DropdownMenuItem(value: 'draft', child: Text('Draft')),
-                            ],
-                            onChanged: (v) => setLocal(() => status = v ?? status),
-                          ),
+                        DropdownMenuItem(
+                          value: 'club',
+                          child: Text('Club Bulletin'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'academic',
+                          child: Text('Academic'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'examination',
+                          child: Text('Examination'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'general',
+                          child: Text('General'),
                         ),
                       ],
+                      onChanged: (v) =>
+                          setLocal(() => category = v ?? category),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Optional Event Details (shown in card info box)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate,
-                      ),
+                  ),
+                  right: AdminLabeledField(
+                    label: 'Publication Status',
+                    child: DropdownButtonFormField<String>(
+                      initialValue: status,
+                      isExpanded: true,
+                      decoration: adminInputDecoration(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'published',
+                          child: Text('Published'),
+                        ),
+                        DropdownMenuItem(value: 'draft', child: Text('Draft')),
+                      ],
+                      onChanged: (v) => setLocal(() => status = v ?? status),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
+                  ),
+                ),
+                const SizedBox(height: 20),
+                AdminFormSection(
+                  title: 'Optional Event Details',
+                  subtitle:
+                      'Shown in the structured highlight card inside the Student app.',
+                  icon: Icons.event_outlined,
+                  child: Column(
+                    children: [
+                      AdminModalRow(
+                        left: AdminLabeledField(
+                          label: 'Date',
                           child: TextField(
                             controller: eventDateCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Date',
+                            decoration: adminInputDecoration(
                               hintText: 'e.g. 19 October 2026',
-                              isDense: true,
+                              fillColor: AppColors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                        right: AdminLabeledField(
+                          label: 'Time',
                           child: TextField(
                             controller: eventTimeCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Time',
+                            decoration: adminInputDecoration(
                               hintText: 'e.g. 9:00 AM - 1:00 PM',
-                              isDense: true,
+                              fillColor: AppColors.white,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
+                      ),
+                      const SizedBox(height: 14),
+                      AdminModalRow(
+                        left: AdminLabeledField(
+                          label: 'Venue',
                           child: TextField(
                             controller: eventVenueCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Venue',
+                            decoration: adminInputDecoration(
                               hintText: 'e.g. Makmal Komputer 1, USAS',
-                              isDense: true,
+                              fillColor: AppColors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                        right: AdminLabeledField(
+                          label: 'Closing Date / Deadline',
                           child: TextField(
                             controller: eventDeadlineCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Closing Date / Deadline',
+                            decoration: adminInputDecoration(
                               hintText: 'e.g. 16 October 2026',
-                              isDense: true,
+                              fillColor: AppColors.white,
                             ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AdminFormSection(
+                  title: 'Document Attachment (Optional)',
+                  subtitle:
+                      'Upload a PDF or image (max 700 KB) for inline preview in the Student app.',
+                  icon: Icons.attach_file,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: kPortalInputBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                try {
+                                  final picked =
+                                      await pickWebBulletinAttachment();
+                                  if (picked != null) {
+                                    setLocal(() {
+                                      pickedFile = picked;
+                                      removeExistingAttachment = false;
+                                      pickError = null;
+                                    });
+                                  }
+                                } on FormatException catch (e) {
+                                  setLocal(() => pickError = e.message);
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: kPortalPrimaryBlue,
+                                side: const BorderSide(
+                                  color: Color(0xFFBFDBFE),
+                                ),
+                                backgroundColor: const Color(0xFFEFF6FF),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              icon: const Icon(Icons.upload_file, size: 16),
+                              label: const Text('Choose PDF / Image'),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                pickedFile != null
+                                    ? '${pickedFile!.fileName} (${(pickedFile!.byteLength / 1024).round()} KB)'
+                                    : existingAttachName != null
+                                        ? existingAttachName
+                                        : 'No file attached yet',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: pickedFile != null ||
+                                          existingAttachName != null
+                                      ? AppColors.ink
+                                      : AppColors.slate,
+                                  fontWeight: pickedFile != null ||
+                                          existingAttachName != null
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                            if (pickedFile != null ||
+                                existingAttachName != null)
+                              IconButton(
+                                tooltip: 'Remove attachment',
+                                onPressed: () => setLocal(() {
+                                  pickedFile = null;
+                                  removeExistingAttachment = true;
+                                  externalUrlCtrl.clear();
+                                }),
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: Color(0xFFDC2626),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (pickError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          pickError!,
+                          style: const TextStyle(
+                            color: Color(0xFFB91C1C),
+                            fontSize: 12,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Optional Document Attachment (PDF or Image, max 700 KB)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  try {
-                                    final picked = await pickWebBulletinAttachment();
-                                    if (picked != null) {
-                                      setLocal(() {
-                                        pickedFile = picked;
-                                        removeExistingAttachment = false;
-                                        pickError = null;
-                                      });
-                                    }
-                                  } on FormatException catch (e) {
-                                    setLocal(() => pickError = e.message);
-                                  }
-                                },
-                                icon: const Icon(Icons.attach_file, size: 16),
-                                label: const Text('Attach PDF / Image'),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  pickedFile != null
-                                      ? '${pickedFile!.fileName} (${(pickedFile!.byteLength / 1024).round()} KB)'
-                                      : existingAttachName != null
-                                          ? 'Current: $existingAttachName'
-                                          : 'No file attached',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.ink,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              if (pickedFile != null || existingAttachName != null)
-                                IconButton(
-                                  tooltip: 'Remove attachment',
-                                  onPressed: () => setLocal(() {
-                                    pickedFile = null;
-                                    removeExistingAttachment = true;
-                                    externalUrlCtrl.clear();
-                                  }),
-                                  icon: const Icon(
-                                    Icons.close,
-                                    size: 16,
-                                    color: Color(0xFFDC2626),
-                                  ),
-                                ),
-                            ],
+                      const SizedBox(height: 14),
+                      AdminLabeledField(
+                        label: 'Or External PDF / Image URL',
+                        child: TextField(
+                          controller: externalUrlCtrl,
+                          decoration: adminInputDecoration(
+                            hintText: 'https://example.edu.my/document.pdf',
+                            fillColor: AppColors.white,
                           ),
-                          if (pickError != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              pickError!,
-                              style: const TextStyle(
-                                color: Color(0xFFB91C1C),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: externalUrlCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Or paste external PDF / Image URL (optional)',
-                              hintText: 'https://...',
-                              isDense: true,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: adminPrimaryButtonStyle(),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(isEdit ? 'Save Changes' : 'Publish'),
-              ),
-            ],
           );
         },
       ),
@@ -1043,7 +1265,8 @@ class AdminPortalSectionView extends StatelessWidget {
         'category': category,
         'audience': 'all_students',
         'status': status,
-        'publishDate': (existing?['publishDate'] as String?) ??
+        'publishDate':
+            (existing?['publishDate'] as String?) ??
             DateTime.now().toIso8601String().substring(0, 10),
         if (eventDateCtrl.text.trim().isNotEmpty)
           'eventDate': eventDateCtrl.text.trim(),
@@ -1076,40 +1299,78 @@ class AdminPortalSectionView extends StatelessWidget {
     final startCtrl = TextEditingController(text: '2027-01-04');
     final endCtrl = TextEditingController(text: '2027-01-15');
     var eventType = 'examination';
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Academic Event'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Event Title')),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
+        builder: (ctx, setLocal) => AdminFormModal(
+          title: 'Add Academic Event',
+          subtitle:
+              'Add an examination window, semester break, or holiday to the academic calendar.',
+          icon: Icons.event_note_outlined,
+          primaryLabel: 'Save Event',
+          onSubmit: () => Navigator.pop(ctx, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminLabeledField(
+                label: 'Event Title',
+                requiredField: true,
+                child: TextField(
+                  controller: titleCtrl,
+                  decoration: adminInputDecoration(
+                    hintText: 'e.g. Final Examination Period',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AdminLabeledField(
+                label: 'Event Type',
+                child: DropdownButtonFormField<String>(
                   initialValue: eventType,
-                  decoration: const InputDecoration(labelText: 'Event Type'),
+                  isExpanded: true,
+                  decoration: adminInputDecoration(),
                   items: const [
-                    DropdownMenuItem(value: 'examination', child: Text('Examination')),
-                    DropdownMenuItem(value: 'break', child: Text('Semester Break')),
-                    DropdownMenuItem(value: 'public_holiday', child: Text('Public Holiday')),
-                    DropdownMenuItem(value: 'registration', child: Text('Registration')),
+                    DropdownMenuItem(
+                      value: 'examination',
+                      child: Text('Examination'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'break',
+                      child: Text('Semester Break'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'public_holiday',
+                      child: Text('Public Holiday'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'registration',
+                      child: Text('Registration'),
+                    ),
                   ],
                   onChanged: (v) => setLocal(() => eventType = v ?? eventType),
                 ),
-                const SizedBox(height: 10),
-                TextField(controller: startCtrl, decoration: const InputDecoration(labelText: 'Start Date (YYYY-MM-DD)')),
-                const SizedBox(height: 10),
-                TextField(controller: endCtrl, decoration: const InputDecoration(labelText: 'End Date (YYYY-MM-DD)')),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Start Date (YYYY-MM-DD)',
+                  requiredField: true,
+                  child: TextField(
+                    controller: startCtrl,
+                    decoration: adminInputDecoration(hintText: '2027-01-04'),
+                  ),
+                ),
+                right: AdminLabeledField(
+                  label: 'End Date (YYYY-MM-DD)',
+                  requiredField: true,
+                  child: TextField(
+                    controller: endCtrl,
+                    decoration: adminInputDecoration(hintText: '2027-01-15'),
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Event')),
-          ],
         ),
       ),
     );
@@ -1130,53 +1391,122 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Future<void> _openAddResultDialog(BuildContext context) async {
-    if (students.isEmpty || catalog.courses.isEmpty || catalog.semesters.isEmpty) return;
+    if (students.isEmpty ||
+        catalog.courses.isEmpty ||
+        catalog.semesters.isEmpty) {
+      return;
+    }
     var studentUid = students.first.uid;
     var courseId = catalog.courses.first['id'] as String;
     var semesterId = catalog.semesters.first['id'] as String;
     final gradeCtrl = TextEditingController(text: 'A');
     final gpaCtrl = TextEditingController(text: '4.00');
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Record Academic Result'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
+        builder: (ctx, setLocal) => AdminFormModal(
+          title: 'Record Academic Result',
+          subtitle:
+              'Publish an official course grade and grade point for a student.',
+          icon: Icons.bar_chart_outlined,
+          primaryLabel: 'Publish Result',
+          onSubmit: () => Navigator.pop(ctx, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminLabeledField(
+                label: 'Student',
+                requiredField: true,
+                child: DropdownButtonFormField<String>(
                   initialValue: studentUid,
-                  decoration: const InputDecoration(labelText: 'Student'),
-                  items: students.map((s) => DropdownMenuItem(value: s.uid, child: Text(s.displayName))).toList(),
-                  onChanged: (v) => setLocal(() => studentUid = v ?? studentUid),
+                  isExpanded: true,
+                  decoration: adminInputDecoration(),
+                  items: students
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s.uid,
+                          child: Text(
+                            s.displayName,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) =>
+                      setLocal(() => studentUid = v ?? studentUid),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: courseId,
-                  decoration: const InputDecoration(labelText: 'Course'),
-                  items: catalog.courses.map((c) => DropdownMenuItem(value: c['id'] as String, child: Text((c['courseName'] as String?) ?? c['id'] as String))).toList(),
-                  onChanged: (v) => setLocal(() => courseId = v ?? courseId),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Course',
+                  requiredField: true,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: courseId,
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: catalog.courses
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c['id'] as String,
+                            child: Text(
+                              (c['courseName'] as String?) ?? c['id'] as String,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setLocal(() => courseId = v ?? courseId),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: semesterId,
-                  decoration: const InputDecoration(labelText: 'Semester'),
-                  items: catalog.semesters.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text((s['displayName'] as String?) ?? s['id'] as String))).toList(),
-                  onChanged: (v) => setLocal(() => semesterId = v ?? semesterId),
+                right: AdminLabeledField(
+                  label: 'Semester',
+                  requiredField: true,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: semesterId,
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: catalog.semesters
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s['id'] as String,
+                            child: Text(
+                              (s['displayName'] as String?) ??
+                                  s['id'] as String,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) =>
+                        setLocal(() => semesterId = v ?? semesterId),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                TextField(controller: gradeCtrl, decoration: const InputDecoration(labelText: 'Grade (e.g. A, B+)')),
-                const SizedBox(height: 10),
-                TextField(controller: gpaCtrl, decoration: const InputDecoration(labelText: 'Grade Point (0.00 - 4.00)')),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Grade',
+                  requiredField: true,
+                  child: TextField(
+                    controller: gradeCtrl,
+                    decoration: adminInputDecoration(hintText: 'e.g. A, B+'),
+                  ),
+                ),
+                right: AdminLabeledField(
+                  label: 'Grade Point (0.00 - 4.00)',
+                  requiredField: true,
+                  child: TextField(
+                    controller: gpaCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: adminInputDecoration(hintText: 'e.g. 4.00'),
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Publish Result')),
-          ],
         ),
       ),
     );

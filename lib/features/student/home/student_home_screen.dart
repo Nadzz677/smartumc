@@ -18,6 +18,8 @@ class StudentHomeScreen extends StatelessWidget {
     required this.user,
     required this.repository,
     required this.onOpenTimetable,
+    this.initialTimetable,
+    this.timetableFuture,
     this.onOpenActivities,
     this.onOpenEvents,
     this.nowProvider = DateTime.now,
@@ -28,6 +30,8 @@ class StudentHomeScreen extends StatelessWidget {
   final AuthUser user;
   final AcademicRepository repository;
   final VoidCallback onOpenTimetable;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? timetableFuture;
   final VoidCallback? onOpenActivities;
   final VoidCallback? onOpenEvents;
   final DateTime Function() nowProvider;
@@ -54,7 +58,8 @@ class StudentHomeScreen extends StatelessWidget {
           ),
           Expanded(
             child: FutureBuilder<AcademicLoadState<List<TimetableEntry>>>(
-              future: repository.getStudentTimetable(),
+              initialData: initialTimetable,
+              future: timetableFuture ?? repository.getStudentTimetable(),
               builder: (context, snapshot) {
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -268,10 +273,13 @@ class _ClassOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
                   'My Class Schedule',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -280,37 +288,37 @@ class _ClassOverviewCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: InkWell(
-                  key: const ValueKey('home-view-full-schedule'),
-                  onTap: onOpenTimetable,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 2, 0, 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Flexible(
-                          child: Text(
-                            'View full schedule',
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.brandCyan,
-                            ),
-                          ),
+              InkWell(
+                key: const ValueKey('home-view-full-schedule'),
+                onTap: onOpenTimetable,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 2, 0, 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'View full schedule',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accentOf(context),
                         ),
-                        const SizedBox(width: 4),
-                        SvgPicture.asset(
-                          'assets/design/home/link_next.svg',
-                          width: 16.08,
-                          height: 16,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: 4),
+                      SvgPicture.asset(
+                        'assets/design/home/link_next.svg',
+                        width: 16.08,
+                        height: 16,
+                        fit: BoxFit.contain,
+                        colorFilter: ColorFilter.mode(
+                          AppColors.accentOf(context),
+                          BlendMode.srcIn,
                         ),
-                      ],
-                    ),
+                        excludeFromSemantics: true,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -369,37 +377,46 @@ class _ScheduleContent extends StatelessWidget {
       ),
     };
 
+    final isDark = AppColors.isDark(context);
+    final accent = AppColors.accentOf(context);
     return Container(
+      key: const ValueKey('home-schedule-empty-card'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: AppColors.paleSurfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
+        border: Border.all(
+          color: isDark
+              ? AppColors.borderOf(context)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _StatusChip(
             label: badge,
-            background: const Color(0xFFE0F2FE),
-            textColor: AppColors.brandCyan,
+            background: isDark
+                ? const Color(0xFF164E63)
+                : const Color(0xFFE0F2FE),
+            textColor: accent,
           ),
           const SizedBox(height: 8),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: AppColors.ink,
+              color: AppColors.inkOf(context),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w400,
-              color: AppColors.slate,
+              color: AppColors.mutedOf(context),
             ),
           ),
         ],

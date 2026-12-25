@@ -4,6 +4,7 @@ import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/widgets/smart_umc_app_icon.dart';
+import 'admin_form_modal.dart';
 import 'admin_models.dart';
 import 'admin_portal_views.dart';
 import 'admin_repository.dart';
@@ -39,7 +40,6 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
     ('Class Scheduling', Icons.calendar_today_outlined),
     ('Bulletin Management', Icons.campaign_outlined),
     ('Academic Calendar', Icons.event_note_outlined),
-    ('Support & System Management', Icons.support_agent_outlined),
   ];
 
   static const _superAdminOnlyNavItems = <(String, IconData)>[
@@ -205,7 +205,28 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(28),
-                    child: _buildBody(),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 190),
+                      reverseDuration: const Duration(milliseconds: 130),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.015),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey(
+                          'admin-view-$_selectedSection-$_addingStudent-$_selectedStudentUid-${_loading ? 'loading' : 'ready'}',
+                        ),
+                        child: _buildBody(),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -275,46 +296,54 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                 for (var i = 0; i < _navItems.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: Material(
-                      color: _selectedSection == i
-                          ? kAdminPrimaryBlue
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        key: ValueKey('admin-nav-$i'),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: _selectedSection == i
+                            ? kAdminPrimaryBlue
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => _selectSection(i),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _navItems[i].$2,
-                                size: 18,
-                                color: _selectedSection == i
-                                    ? AppColors.white
-                                    : AppColors.slate,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  _navItems[i].$1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _selectedSection == i
-                                        ? AppColors.white
-                                        : AppColors.ink,
-                                    fontSize: 13,
-                                    fontWeight: _selectedSection == i
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          key: ValueKey('admin-nav-$i'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _selectSection(i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _navItems[i].$2,
+                                  size: 18,
+                                  color: _selectedSection == i
+                                      ? AppColors.white
+                                      : AppColors.slate,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _navItems[i].$1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _selectedSection == i
+                                          ? AppColors.white
+                                          : AppColors.ink,
+                                      fontSize: 13,
+                                      fontWeight: _selectedSection == i
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -417,11 +446,9 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                 ],
               ),
               const SizedBox(width: 14),
-              OutlinedButton.icon(
+              portalSignOutButton(
                 key: const ValueKey('admin-sign-out'),
-                onPressed: widget.authService.logout,
-                icon: const Icon(Icons.logout, size: 16),
-                label: const Text('Sign Out'),
+                onPressed: _confirmSignOut,
               ),
             ],
           ),
@@ -467,30 +494,49 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
             setState(() => _addingStudent = false);
             await _loadAll();
             if (!mounted) return;
-            await showDialog<void>(
+            await showAdminFormModal<void>(
               context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Student Account Provisioned'),
-                content: Text(
-                  'Created ${created['displayName']} (${created['matricNumber']}).\n'
-                  'Initial Password (shown once): ${created['initialPassword']}',
-                ),
-                actions: [
-                  FilledButton(
-                    style: adminPrimaryButtonStyle(),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Done'),
+              builder: (ctx) => AdminFormModal(
+                title: 'Student Account Provisioned',
+                subtitle:
+                    'Save these initial login credentials before closing this dialog.',
+                icon: Icons.verified_user_outlined,
+                primaryLabel: 'Done',
+                cancelLabel: 'Close',
+                maxWidth: 520,
+                onSubmit: () => Navigator.pop(ctx),
+                child: AdminFormSection(
+                  title:
+                      '${created['displayName']} (${created['matricNumber']})',
+                  subtitle: 'Initial password shown once only',
+                  icon: Icons.key_outlined,
+                  child: SelectableText(
+                    'Initial Password: ${created['initialPassword']}',
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ],
+                ),
               ),
             );
           },
         );
       }
       if (_selectedStudentUid != null) {
+        final cachedMatches = _studentsResult.users
+            .where((s) => s.uid == _selectedStudentUid)
+            .toList();
+        final initialEnrollments = _catalog.enrollments
+            .where((e) => e['studentUid'] == _selectedStudentUid)
+            .toList();
         return AdminStudentProfileView(
           repository: _repository,
           studentUid: _selectedStudentUid!,
+          initialStudent:
+              cachedMatches.isNotEmpty ? cachedMatches.first : null,
+          initialEnrollments: initialEnrollments,
           onBack: () {
             setState(() => _selectedStudentUid = null);
             _loadAll();
@@ -500,10 +546,10 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
       return _buildStudentManagement();
     }
 
-    if (_isSuperAdmin && _selectedSection == 10) {
+    if (_isSuperAdmin && _selectedSection == 9) {
       return _buildAdminManagement();
     }
-    if (_isSuperAdmin && _selectedSection == 11) {
+    if (_isSuperAdmin && _selectedSection == 10) {
       return _buildAuditLogs();
     }
 
@@ -660,29 +706,59 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
     final idCtrl = TextEditingController();
     final deptCtrl = TextEditingController(text: 'Administration');
     final pwCtrl = TextEditingController(text: 'AdminPass123!');
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add New Admin'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
-              const SizedBox(height: 10),
-              TextField(controller: idCtrl, decoration: const InputDecoration(labelText: 'Admin ID (e.g. ADM001)')),
-              const SizedBox(height: 10),
-              TextField(controller: deptCtrl, decoration: const InputDecoration(labelText: 'Department')),
-              const SizedBox(height: 10),
-              TextField(controller: pwCtrl, decoration: const InputDecoration(labelText: 'Initial Password (min 6 chars)')),
-            ],
-          ),
+      builder: (ctx) => AdminFormModal(
+        title: 'Add New Admin',
+        subtitle:
+            'Create a managed university administrator account with portal access.',
+        icon: Icons.admin_panel_settings_outlined,
+        primaryLabel: 'Create Admin',
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AdminLabeledField(
+              label: 'Full Name',
+              requiredField: true,
+              child: TextField(
+                controller: nameCtrl,
+                decoration: adminInputDecoration(hintText: 'e.g. Siti Nurhaliza'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            AdminModalRow(
+              left: AdminLabeledField(
+                label: 'Admin ID',
+                requiredField: true,
+                child: TextField(
+                  controller: idCtrl,
+                  decoration: adminInputDecoration(hintText: 'e.g. ADM001'),
+                ),
+              ),
+              right: AdminLabeledField(
+                label: 'Department',
+                child: TextField(
+                  controller: deptCtrl,
+                  decoration: adminInputDecoration(
+                    hintText: 'e.g. Administration',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            AdminLabeledField(
+              label: 'Initial Password',
+              requiredField: true,
+              child: TextField(
+                controller: pwCtrl,
+                decoration: adminInputDecoration(
+                  hintText: 'Minimum 6 characters',
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Create Admin')),
-        ],
       ),
     );
     if (ok == true) {
@@ -702,21 +778,25 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
 
   Future<void> _openResetAdminPasswordDialog(AdminUserRecord admin) async {
     final pwCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reset Password for ${admin.displayName}'),
-        content: SizedBox(
-          width: 380,
+      builder: (ctx) => AdminFormModal(
+        title: 'Reset Admin Password',
+        subtitle: 'Set a new password for ${admin.displayName}.',
+        icon: Icons.lock_reset_outlined,
+        primaryLabel: 'Reset Password',
+        maxWidth: 500,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: AdminLabeledField(
+          label: 'New Password',
+          requiredField: true,
           child: TextField(
             controller: pwCtrl,
-            decoration: const InputDecoration(labelText: 'New Password (min 6 chars)'),
+            decoration: adminInputDecoration(
+              hintText: 'Enter at least 6 characters',
+            ),
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(style: adminPrimaryButtonStyle(), onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset Password')),
-        ],
       ),
     );
     if (ok == true && pwCtrl.text.length >= 6) {
@@ -727,6 +807,13 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
       await _loadAll();
     }
     pwCtrl.dispose();
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showPortalSignOutDialog(context);
+    if (confirmed) {
+      await widget.authService.logout();
+    }
   }
 
   Widget _buildOverview() {
@@ -792,41 +879,63 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
         ),
         const SizedBox(height: 20),
         adminSurfaceCard(
+          padding: const EdgeInsets.all(22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'Quick Actions',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
+              const Text(
+                'Common administrative tasks at a glance.',
+                style: TextStyle(color: AppColors.slate, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: 14,
+                runSpacing: 14,
                 children: [
-                  FilledButton.icon(
-                    style: adminPrimaryButtonStyle(),
-                    onPressed: () => setState(() {
+                  _AdminQuickActionButton(
+                    icon: Icons.person_add_outlined,
+                    title: 'Add New Student',
+                    subtitle: 'Provision student account',
+                    primary: true,
+                    accentColor: kAdminPrimaryBlue,
+                    accentTint: const Color(0xFFEFF6FF),
+                    onTap: () => setState(() {
                       _selectedSection = 1;
                       _addingStudent = true;
                     }),
-                    icon: const Icon(Icons.person_add_outlined, size: 18),
-                    label: const Text('Add New Student'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _selectSection(2),
-                    icon: const Icon(Icons.school_outlined, size: 18),
-                    label: const Text('Manage Lecturers'),
+                  _AdminQuickActionButton(
+                    icon: Icons.school_outlined,
+                    title: 'Manage Lecturers',
+                    subtitle: 'Faculty & staff records',
+                    accentColor: const Color(0xFF4F46E5),
+                    accentTint: const Color(0xFFEEF2FF),
+                    onTap: () => _selectSection(2),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _selectSection(3),
-                    icon: const Icon(Icons.menu_book_outlined, size: 18),
-                    label: const Text('Manage Courses'),
+                  _AdminQuickActionButton(
+                    icon: Icons.menu_book_outlined,
+                    title: 'Manage Courses',
+                    subtitle: 'DIT course catalogue',
+                    accentColor: const Color(0xFF059669),
+                    accentTint: const Color(0xFFECFDF5),
+                    onTap: () => _selectSection(3),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => _selectSection(7),
-                    icon: const Icon(Icons.campaign_outlined, size: 18),
-                    label: const Text('Publish Announcement'),
+                  _AdminQuickActionButton(
+                    icon: Icons.campaign_outlined,
+                    title: 'Publish Announcement',
+                    subtitle: 'University & club bulletins',
+                    accentColor: const Color(0xFFEA580C),
+                    accentTint: const Color(0xFFFFF7ED),
+                    onTap: () => _selectSection(7),
                   ),
                 ],
               ),
@@ -961,34 +1070,27 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
               Expanded(
                 child: TextField(
                   controller: _studentSearchCtrl,
-                  decoration: InputDecoration(
+                  decoration: adminInputDecoration(
                     hintText: 'Search by student name or matric number',
                     prefixIcon: const Icon(Icons.search, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    isDense: true,
                   ),
                   onSubmitted: (_) => _loadAll(),
                 ),
               ),
               const SizedBox(width: 12),
               SizedBox(
-                width: 170,
+                width: 190,
                 child: DropdownButtonFormField<String>(
                   initialValue: _studentStatusFilter,
                   isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Account status',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    isDense: true,
-                  ),
+                  decoration: adminInputDecoration(),
                   items: const [
                     DropdownMenuItem(value: 'all', child: Text('All statuses')),
                     DropdownMenuItem(value: 'active', child: Text('Active')),
-                    DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                    DropdownMenuItem(
+                      value: 'inactive',
+                      child: Text('Inactive'),
+                    ),
                   ],
                   onChanged: (v) {
                     setState(() => _studentStatusFilter = v ?? 'all');
@@ -1042,6 +1144,97 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _AdminQuickActionButton extends StatelessWidget {
+  const _AdminQuickActionButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accentColor,
+    required this.accentTint,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accentColor;
+  final Color accentTint;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = primary ? kAdminPrimaryBlue : const Color(0xFFF8FAFC);
+    final border = primary ? kAdminPrimaryBlue : const Color(0xFFE2E8F0);
+    final iconBg = primary ? Colors.white.withValues(alpha: 0.18) : accentTint;
+    final iconFg = primary ? AppColors.white : accentColor;
+    final titleColor = primary ? AppColors.white : AppColors.ink;
+    final subtitleColor =
+        primary ? const Color(0xFFDCEBFF) : AppColors.slate;
+
+    return SizedBox(
+      width: 236,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: primary
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFEFF6FF),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 19, color: iconFg),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: titleColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: subtitleColor, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -11,9 +11,16 @@ import '../portal/student_portal_repository.dart';
 import '../widgets/student_page_scaffold.dart';
 
 class TimetableScreen extends StatefulWidget {
-  const TimetableScreen({required this.repository, super.key});
+  const TimetableScreen({
+    required this.repository,
+    this.initialTimetable,
+    this.timetableFuture,
+    super.key,
+  });
 
   final AcademicRepository repository;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? timetableFuture;
 
   @override
   State<TimetableScreen> createState() => _TimetableScreenState();
@@ -56,7 +63,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
     return StudentPageScaffold(
       title: 'My Class Schedule',
       body: FutureBuilder<AcademicLoadState<List<TimetableEntry>>>(
-        future: widget.repository.getStudentTimetable(),
+        initialData: widget.initialTimetable,
+        future: widget.timetableFuture ?? widget.repository.getStudentTimetable(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) return const StudentLoadingState();
           final state = snapshot.data!;
@@ -1031,9 +1039,16 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
 }
 
 class AttendanceHistoryScreen extends StatefulWidget {
-  const AttendanceHistoryScreen({this.repository, super.key});
+  const AttendanceHistoryScreen({
+    this.repository,
+    this.initialHistory,
+    this.historyFuture,
+    super.key,
+  });
 
   final AttendanceRepository? repository;
+  final StudentAttendanceHistoryResult? initialHistory;
+  final Future<StudentAttendanceHistoryResult>? historyFuture;
 
   @override
   State<AttendanceHistoryScreen> createState() =>
@@ -1046,24 +1061,35 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   @override
   void initState() {
     super.initState();
-    _future = widget.repository?.getStudentAttendanceHistory();
+    _future =
+        widget.historyFuture ?? widget.repository?.getStudentAttendanceHistory();
   }
 
   @override
   Widget build(BuildContext context) {
     final future = _future;
     if (future == null) {
-      return _buildBody(context, data: null, loading: false, error: null);
+      return _buildBody(
+        context,
+        data: widget.initialHistory,
+        loading: false,
+        error: null,
+      );
     }
 
     return FutureBuilder<StudentAttendanceHistoryResult>(
+      initialData: widget.initialHistory,
       future: future,
       builder: (context, snapshot) {
         return _buildBody(
           context,
           data: snapshot.data,
-          loading: snapshot.connectionState == ConnectionState.waiting,
-          error: snapshot.hasError ? 'Unable to load attendance history right now.' : null,
+          loading:
+              snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData,
+          error: snapshot.hasError
+              ? 'Unable to load attendance history right now.'
+              : null,
         );
       },
     );

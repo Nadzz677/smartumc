@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/academics/academic_models.dart';
 import '../../core/academics/academic_repository.dart';
 import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import 'attendance/attendance_location_service.dart';
 import 'attendance/attendance_repository.dart';
+import 'attendance/qr_attendance_models.dart';
 import 'portal/student_portal_repository.dart';
 import 'screens/student_screens.dart';
 import 'settings/student_settings_controller.dart';
@@ -14,8 +18,8 @@ import 'student_routes.dart';
 import 'widgets/student_bottom_navigation.dart';
 import 'widgets/student_page_scaffold.dart';
 
-/// Authenticated student shell. Each tab owns its own navigator so switching
-/// tabs preserves that tab's nested screen stack and the auth gate remains above it.
+/// Authenticated student shell. Keeps data pre-warmed across tabs and uses
+/// clean cross-fade transitions with a steady bottom navigation bar.
 class StudentApplication extends StatefulWidget {
   const StudentApplication({
     required this.user,
@@ -44,10 +48,15 @@ class StudentApplication extends StatefulWidget {
 
 class _StudentApplicationState extends State<StudentApplication> {
   int _selectedIndex = 0;
-  int _transitionDirection = 0; // -1 left, 1 right, 0 vertical sub-page
+  bool _isSubPageTransition = false;
   final List<String> _routeStack = [StudentRoutes.home];
   StudentSettingsController? _ownedSettingsController;
   StudentPortalRepository? _ownedPortalRepository;
+
+  AcademicLoadState<List<TimetableEntry>>? _cachedTimetable;
+  Future<AcademicLoadState<List<TimetableEntry>>>? _timetableFuture;
+  StudentAttendanceHistoryResult? _cachedAttendanceHistory;
+  Future<StudentAttendanceHistoryResult>? _attendanceHistoryFuture;
 
   StudentSettingsController get _settingsController =>
       widget.settingsController ??
@@ -62,7 +71,72 @@ class _StudentApplicationState extends State<StudentApplication> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _prewarmData();
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentApplication oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.academicRepository != widget.academicRepository ||
+        oldWidget.user.uid != widget.user.uid) {
+      _cachedTimetable = null;
+      _refreshTimetable();
+    }
+    if (oldWidget.attendanceRepository != widget.attendanceRepository ||
+        oldWidget.user.uid != widget.user.uid) {
+      _cachedAttendanceHistory = null;
+      _refreshAttendanceHistory();
+    }
+  }
+
+  void _prewarmData() {
+    final portal = _portalRepository;
+    if (portal is FirebaseStudentPortalRepository) {
+      portal.prewarm(widget.user.uid);
+    }
+    _refreshTimetable();
+    _refreshAttendanceHistory();
+  }
+
+  Future<AcademicLoadState<List<TimetableEntry>>> _refreshTimetable() {
+    final future = widget.academicRepository.getStudentTimetable().then((
+      state,
+    ) {
+      if (mounted) {
+        setState(() => _cachedTimetable = state);
+      } else {
+        _cachedTimetable = state;
+      }
+      return state;
+    });
+    _timetableFuture = future;
+    return future;
+  }
+
+  Future<StudentAttendanceHistoryResult>? _refreshAttendanceHistory() {
+    final repo = widget.attendanceRepository;
+    if (repo == null) return null;
+    final future = repo.getStudentAttendanceHistory().then((result) {
+      if (mounted) {
+        setState(() => _cachedAttendanceHistory = result);
+      } else {
+        _cachedAttendanceHistory = result;
+      }
+      return result;
+    });
+    _attendanceHistoryFuture = future;
+    unawaited(future.then<void>((_) {}, onError: (_) {}));
+    return future;
+  }
+
+  @override
   void dispose() {
+    final owned = _ownedPortalRepository;
+    if (owned is FirebaseStudentPortalRepository) {
+      owned.dispose();
+    }
     _ownedSettingsController?.dispose();
     super.dispose();
   }
@@ -81,23 +155,33 @@ class _StudentApplicationState extends State<StudentApplication> {
         }
       },
       child: Scaffold(
+        backgroundColor: AppColors.backgroundOf(context),
         body: StudentNavigationScope(
           onBack: _routeStack.length > 1 ? _pop : null,
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            reverseDuration: const Duration(milliseconds: 180),
+            duration: const Duration(milliseconds: 190),
+            reverseDuration: const Duration(milliseconds: 140),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, animation) {
-              final beginOffset = _transitionDirection == 0
-                  ? const Offset(0, 0.03)
-                  : Offset(0.05 * _transitionDirection, 0);
+              if (_isSubPageTransition) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.025),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              }
               return FadeTransition(
                 opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: beginOffset,
-                    end: Offset.zero,
+                child: ScaleTransition(
+                  scale: Tween<double>(
+                    begin: 0.988,
+                    end: 1.0,
                   ).animate(animation),
                   child: child,
                 ),
@@ -129,11 +213,11 @@ class _StudentApplicationState extends State<StudentApplication> {
   }
 
   void _selectTabAndRoute(int index, String route) {
-    final direction = index == _selectedIndex
-        ? 0
-        : (index > _selectedIndex ? 1 : -1);
+    if (route == StudentRoutes.home || route == StudentRoutes.timetable) {
+      unawaited(_refreshTimetable());
+    }
     setState(() {
-      _transitionDirection = direction;
+      _isSubPageTransition = false;
       _selectedIndex = index;
       _routeStack
         ..clear()
@@ -141,15 +225,22 @@ class _StudentApplicationState extends State<StudentApplication> {
     });
   }
 
-  void _push(String route) => setState(() {
-    _transitionDirection = 0;
-    _routeStack.add(route);
-  });
+  void _push(String route) {
+    if (route == StudentRoutes.timetable) {
+      unawaited(_refreshTimetable());
+    } else if (route == StudentRoutes.attendanceHistory) {
+      _refreshAttendanceHistory();
+    }
+    setState(() {
+      _isSubPageTransition = true;
+      _routeStack.add(route);
+    });
+  }
 
   void _pop() {
     if (_routeStack.length < 2) return;
     setState(() {
-      _transitionDirection = 0;
+      _isSubPageTransition = true;
       _routeStack.removeLast();
     });
   }
@@ -159,11 +250,15 @@ class _StudentApplicationState extends State<StudentApplication> {
       StudentRoutes.home => StudentHomeScreen(
         user: widget.user,
         repository: widget.academicRepository,
+        initialTimetable: _cachedTimetable,
+        timetableFuture: _timetableFuture,
         onOpenTimetable: () => _selectTabAndRoute(1, StudentRoutes.timetable),
       ),
       StudentRoutes.activities => ActivitiesScreen(onOpen: _push),
       StudentRoutes.timetable => TimetableScreen(
         repository: widget.academicRepository,
+        initialTimetable: _cachedTimetable,
+        timetableFuture: _timetableFuture,
       ),
       StudentRoutes.academicProgress => AcademicProgressScreen(
         studentUid: widget.user.uid,
@@ -174,6 +269,8 @@ class _StudentApplicationState extends State<StudentApplication> {
       ),
       StudentRoutes.attendanceHistory => AttendanceHistoryScreen(
         repository: widget.attendanceRepository,
+        initialHistory: _cachedAttendanceHistory,
+        historyFuture: _attendanceHistoryFuture,
       ),
       StudentRoutes.qrScanner => QrScannerScreen(
         attendanceRepository: widget.attendanceRepository,

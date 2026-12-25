@@ -440,7 +440,7 @@ void main() {
     expect(find.text('Schedule unavailable'), findsOneWidget);
   });
 
-  testWidgets('debug student demo enters StudentApplication and signs out cleanly', (
+  testWidgets('authenticated student signs out cleanly via confirmation modal without debug demo button', (
     tester,
   ) async {
     final repository = _FakeAuthRepository();
@@ -455,13 +455,24 @@ void main() {
     repository.controller.add(const Unauthenticated());
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(
+    expect(
       find.byKey(const ValueKey('login-debug-student-demo')),
+      findsNothing,
     );
-    await tester.tap(find.byKey(const ValueKey('login-debug-student-demo')));
+
+    repository.controller.add(
+      const Authenticated(
+        AuthUser(
+          uid: 'stu-1',
+          role: UserRole.student,
+          displayName: 'Aina Sofea',
+          matricNumber: 'DIT2026001',
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Demo Student'), findsOneWidget);
+    expect(find.text('Aina Sofea'), findsOneWidget);
     expect(find.text('My Class Schedule'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('student-tab-profile')));

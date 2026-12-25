@@ -7,11 +7,8 @@ import '../../core/academics/academic_repository.dart';
 import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_state.dart';
 import '../../core/routing/role_application_shell.dart';
-import '../student/demo/debug_student_demo.dart';
 import '../student/settings/student_settings_controller.dart';
-import '../student/student_application.dart';
 import 'auth_status_screen.dart';
-import 'debug_demo_persistence.dart';
 import 'login_screen.dart';
 import 'splash_screen.dart';
 import 'web_portal_login_screen.dart';
@@ -42,21 +39,11 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
   AuthState _authState = const AuthLoading();
   bool _streamError = false;
   Widget? _transitionScreen;
-  bool _debugDemoActive = false;
 
   @override
   void initState() {
     super.initState();
     _subscribeToAuth();
-    if (kDebugMode) {
-      unawaited(_restoreDebugDemo());
-    }
-  }
-
-  Future<void> _restoreDebugDemo() async {
-    final active = await loadDebugDemoActive();
-    if (!mounted || !active) return;
-    setState(() => _debugDemoActive = true);
   }
 
   @override
@@ -114,18 +101,6 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
     }
   }
 
-  void _enterDebugDemo() {
-    if (!kDebugMode) return;
-    unawaited(saveDebugDemoActive(true));
-    setState(() => _debugDemoActive = true);
-  }
-
-  void _exitDebugDemo() {
-    if (!mounted) return;
-    unawaited(saveDebugDemoActive(false));
-    setState(() => _debugDemoActive = false);
-  }
-
   @override
   void dispose() {
     _transitionTimer?.cancel();
@@ -135,57 +110,61 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (kDebugMode && _debugDemoActive) {
-      return StudentApplication(
-        user: debugDemoStudentUser,
-        authService: DebugDemoAuthService(onExitDemo: _exitDebugDemo),
-        academicRepository: DebugDemoAcademicRepository(),
-        attendanceRepository: DebugDemoAttendanceRepository(),
-        portalRepository: const DebugDemoStudentPortalRepository(),
-        settingsController: widget.settingsController,
-      );
-    }
+    final Widget activeChild;
+    final Key childKey;
 
     if (_transitionScreen != null) {
-      return _transitionScreen!;
+      childKey = const ValueKey('gate-transition');
+      activeChild = _transitionScreen!;
+    } else {
+      final state = _authState;
+      if (state is Authenticated) {
+        childKey = ValueKey('gate-auth-${state.user.uid}');
+        activeChild = RoleApplicationShell(
+          user: state.user,
+          authService: widget.authService,
+          academicRepository: widget.academicRepository,
+          settingsController: widget.settingsController,
+        );
+      } else if (state is Unauthenticated) {
+        childKey = const ValueKey('gate-unauthenticated');
+        activeChild = kIsWeb
+            ? WebPortalLoginScreen(
+                authService: widget.authService,
+                message: state.message,
+              )
+            : LoginScreen(
+                authService: widget.authService,
+                message: state.message,
+              );
+      } else if (state is AuthFailure || _streamError) {
+        const errorMsg = 'Unable to verify your account. Please try again.';
+        childKey = const ValueKey('gate-failure');
+        activeChild = kIsWeb
+            ? WebPortalLoginScreen(
+                authService: widget.authService,
+                message: errorMsg,
+              )
+            : LoginScreen(
+                authService: widget.authService,
+                message: errorMsg,
+              );
+      } else {
+        childKey = const ValueKey('gate-splash');
+        activeChild = const SplashScreen();
+      }
     }
 
-    final state = _authState;
-    if (state is Authenticated) {
-      return RoleApplicationShell(
-        user: state.user,
-        authService: widget.authService,
-        academicRepository: widget.academicRepository,
-        settingsController: widget.settingsController,
-      );
+    if (widget.statusTransitionDuration > Duration.zero) {
+      return activeChild;
     }
-    if (state is Unauthenticated) {
-      if (kIsWeb) {
-        return WebPortalLoginScreen(
-          authService: widget.authService,
-          message: state.message,
-        );
-      }
-      return LoginScreen(
-        authService: widget.authService,
-        message: state.message,
-        onEnterStudentDemo: kDebugMode ? _enterDebugDemo : null,
-      );
-    }
-    if (state is AuthFailure || _streamError) {
-      const errorMsg = 'Unable to verify your account. Please try again.';
-      if (kIsWeb) {
-        return WebPortalLoginScreen(
-          authService: widget.authService,
-          message: errorMsg,
-        );
-      }
-      return LoginScreen(
-        authService: widget.authService,
-        message: errorMsg,
-        onEnterStudentDemo: kDebugMode ? _enterDebugDemo : null,
-      );
-    }
-    return const SplashScreen();
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      reverseDuration: const Duration(milliseconds: 160),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: KeyedSubtree(key: childKey, child: activeChild),
+    );
   }
 }

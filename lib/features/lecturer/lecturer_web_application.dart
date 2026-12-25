@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/academics/academic_models.dart';
@@ -6,6 +8,7 @@ import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/widgets/smart_umc_app_icon.dart';
+import '../admin/admin_form_modal.dart';
 import 'lecturer_attendance_models.dart';
 import 'lecturer_attendance_repository.dart';
 import 'lecturer_views.dart';
@@ -149,6 +152,29 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
       if (activeSession != null) {
         await _loadSessionRoster(activeSession.sessionId);
       }
+
+      // Pre-warm rosters for recent sessions in the background so switching
+      // courses or clicking View Report renders instantly.
+      final toPrewarm = combined
+          .where((s) => !_rosterCache.containsKey(s.sessionId))
+          .take(6)
+          .toList();
+      if (toPrewarm.isNotEmpty) {
+        unawaited(
+          Future.wait(
+            toPrewarm.map(
+              (s) => _attendanceRepo
+                  .getSessionAttendance(s.sessionId)
+                  .then((detail) {
+                    if (mounted) {
+                      setState(() => _rosterCache[s.sessionId] = detail);
+                    }
+                  })
+                  .catchError((_) {}),
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -206,7 +232,10 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   }
 
   Future<void> _loadSessionRoster(String sessionId) async {
-    setState(() => _busy = true);
+    final hasCached = _rosterCache.containsKey(sessionId);
+    if (!hasCached) {
+      setState(() => _busy = true);
+    }
     try {
       final detail = await _attendanceRepo.getSessionAttendance(sessionId);
       if (!mounted) return;
@@ -217,7 +246,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Unable to load student roster: $e';
+        if (!hasCached) _error = 'Unable to load student roster: $e';
         _busy = false;
       });
     }
@@ -255,22 +284,27 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
       text: _nextDateForWeekday(offering.schedule.first.scheduleDay),
     );
 
-    final ok = await showDialog<bool>(
+    final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Create Attendance Session'),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<int>(
+        builder: (ctx, setLocal) => AdminFormModal(
+          title: 'Create Attendance Session',
+          subtitle:
+              'Configure the class slot, attendance mode, and QR rotation policy.',
+          icon: Icons.qr_code_2_outlined,
+          primaryLabel: 'Create Session',
+          maxWidth: 580,
+          onSubmit: () => Navigator.pop(ctx, true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminLabeledField(
+                label: 'Weekly Class Slot',
+                requiredField: true,
+                child: DropdownButtonFormField<int>(
                   initialValue: scheduleIndex,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Weekly Class Slot',
-                  ),
+                  decoration: adminInputDecoration(),
                   items: [
                     for (var i = 0; i < offering.schedule.length; i++)
                       DropdownMenuItem(
@@ -291,64 +325,63 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                     });
                   },
                 ),
-                const SizedBox(height: 12),
-                TextField(
+              ),
+              const SizedBox(height: 16),
+              AdminLabeledField(
+                label: 'Class Date (YYYY-MM-DD)',
+                requiredField: true,
+                child: TextField(
                   controller: dateCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Class Date (YYYY-MM-DD, matches slot weekday)',
+                  decoration: adminInputDecoration(
+                    hintText: 'YYYY-MM-DD',
+                    helperText: 'Must match the selected slot weekday.',
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: attendanceMode,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Attendance Mode',
+              ),
+              const SizedBox(height: 16),
+              AdminModalRow(
+                left: AdminLabeledField(
+                  label: 'Attendance Mode',
+                  child: DropdownButtonFormField<String>(
+                    initialValue: attendanceMode,
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'physical',
+                        child: Text('Physical Class (GPS)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'online',
+                        child: Text('Online Class (No GPS)'),
+                      ),
+                    ],
+                    onChanged: (v) =>
+                        setLocal(() => attendanceMode = v ?? 'physical'),
                   ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'physical',
-                      child: Text('Physical Class (GPS evidence)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'online',
-                      child: Text('Online Class (No GPS required)'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setLocal(() => attendanceMode = v ?? 'physical'),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: qrMode,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'QR Mode'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'dynamic',
-                      child: Text('Dynamic (rotates every 60s)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'static',
-                      child: Text('Static (valid while open)'),
-                    ),
-                  ],
-                  onChanged: (v) => setLocal(() => qrMode = v ?? 'dynamic'),
+                right: AdminLabeledField(
+                  label: 'QR Mode',
+                  child: DropdownButtonFormField<String>(
+                    initialValue: qrMode,
+                    isExpanded: true,
+                    decoration: adminInputDecoration(),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'dynamic',
+                        child: Text('Dynamic (rotates 60s)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'static',
+                        child: Text('Static (while open)'),
+                      ),
+                    ],
+                    onChanged: (v) => setLocal(() => qrMode = v ?? 'dynamic'),
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: lecturerPrimaryButtonStyle(),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Create Session'),
-            ),
-          ],
         ),
       ),
     );
@@ -484,7 +517,31 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1280),
-                            child: _buildBody(),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 190),
+                              reverseDuration: const Duration(
+                                milliseconds: 130,
+                              ),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, 0.015),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  ),
+                              child: KeyedSubtree(
+                                key: ValueKey(
+                                  'lecturer-view-$_selectedSection-${_loading ? 'loading' : 'ready'}',
+                                ),
+                                child: _buildBody(),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -558,46 +615,54 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                 for (var i = 0; i < _navItems.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: Material(
-                      color: _selectedSection == i
-                          ? kLecturerPrimaryBlue
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        key: ValueKey('lecturer-nav-$i'),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: _selectedSection == i
+                            ? kLecturerPrimaryBlue
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _selectedSection = i),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _navItems[i].$2,
-                                size: 18,
-                                color: _selectedSection == i
-                                    ? AppColors.white
-                                    : AppColors.slate,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  _navItems[i].$1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _selectedSection == i
-                                        ? AppColors.white
-                                        : AppColors.ink,
-                                    fontSize: 13,
-                                    fontWeight: _selectedSection == i
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          key: ValueKey('lecturer-nav-$i'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setState(() => _selectedSection = i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _navItems[i].$2,
+                                  size: 18,
+                                  color: _selectedSection == i
+                                      ? AppColors.white
+                                      : AppColors.slate,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _navItems[i].$1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _selectedSection == i
+                                          ? AppColors.white
+                                          : AppColors.ink,
+                                      fontSize: 13,
+                                      fontWeight: _selectedSection == i
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -732,11 +797,14 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
             ),
             const SizedBox(width: 12),
           ],
-          OutlinedButton.icon(
+          portalSignOutButton(
             key: const ValueKey('lecturer-sign-out'),
-            onPressed: widget.authService.logout,
-            icon: const Icon(Icons.logout, size: 16),
-            label: const Text('Sign Out'),
+            onPressed: () async {
+              final confirmed = await showPortalSignOutDialog(context);
+              if (confirmed) {
+                await widget.authService.logout();
+              }
+            },
           ),
         ],
       ),

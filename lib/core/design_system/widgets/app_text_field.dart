@@ -10,6 +10,7 @@ class AppTextField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.leadingAsset,
+    this.leadingIcon,
     this.trailing,
     this.validator,
     this.keyboardType = TextInputType.text,
@@ -25,6 +26,7 @@ class AppTextField extends StatelessWidget {
   final String hint;
   final TextEditingController controller;
   final String? leadingAsset;
+  final Widget? leadingIcon;
   final Widget? trailing;
   final String? Function(String?)? validator;
   final TextInputType keyboardType;
@@ -36,6 +38,23 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final prefix = leadingIcon != null
+        ? Padding(
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: leadingIcon,
+          )
+        : (leadingAsset == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(left: 14, right: 10),
+                child: SvgPicture.asset(
+                  leadingAsset!,
+                  width: 20,
+                  height: 20,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+              ));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -53,18 +72,7 @@ class AppTextField extends StatelessWidget {
           validator: validator,
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: leadingAsset == null
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(left: 14, right: 10),
-                    child: SvgPicture.asset(
-                      leadingAsset!,
-                      width: 20,
-                      height: 20,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
+            prefixIcon: prefix,
             prefixIconConstraints: const BoxConstraints(
               minWidth: 44,
               minHeight: 52,

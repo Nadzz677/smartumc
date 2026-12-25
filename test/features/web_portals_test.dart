@@ -287,6 +287,8 @@ void main() {
       ),
     );
 
+    expect(find.text('Welcome to Academic Portal'), findsOneWidget);
+    expect(find.text('ADMINISTRATION PORTAL'), findsNothing);
     expect(find.text('Sign In as Admin'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('portal-role-lecturer')));
     await tester.pump();
@@ -323,6 +325,13 @@ void main() {
 
     expect(find.text('Welcome back, Administrator'), findsOneWidget);
     expect(find.text('Aina Sofea'), findsOneWidget);
+    expect(find.text('Support & System Management'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('admin-sign-out')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('portal-confirm-sign-out')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('admin-nav-1')));
     await tester.pumpAndSettle();

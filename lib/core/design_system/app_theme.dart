@@ -27,6 +27,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamily: 'Inter',
       colorScheme: colorScheme,
+      extensions: const <ThemeExtension<dynamic>>[SmartUmcColors.light],
       scaffoldBackgroundColor: AppColors.background,
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
@@ -169,6 +170,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamily: 'Inter',
       colorScheme: colorScheme,
+      extensions: const <ThemeExtension<dynamic>>[SmartUmcColors.dark],
       scaffoldBackgroundColor: AppColors.darkBackground,
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
