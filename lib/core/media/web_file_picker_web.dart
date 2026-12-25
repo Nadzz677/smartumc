@@ -14,14 +14,18 @@ Future<web.File?> _pickSingleFile(String accept) {
     ..type = 'file'
     ..accept = accept;
 
-  input.onChange.first.then((_) {
-    if (!completer.isCompleted) {
-      final files = input.files;
-      completer.complete(files != null && files.length > 0 ? files.item(0) : null);
-    }
-  });
+  input.addEventListener(
+    'change',
+    ((web.Event _) {
+      if (!completer.isCompleted) {
+        final files = input.files;
+        completer.complete(
+          files != null && files.length > 0 ? files.item(0) : null,
+        );
+      }
+    }).toJS,
+  );
 
-  // Handle cancel in modern browsers.
   input.addEventListener(
     'cancel',
     ((web.Event _) {
@@ -36,15 +40,21 @@ Future<web.File?> _pickSingleFile(String accept) {
 Future<String?> _readAsDataUrl(web.File file) {
   final completer = Completer<String?>();
   final reader = web.FileReader();
-  reader.onLoadEnd.first.then((_) {
-    if (!completer.isCompleted) {
-      final result = reader.result;
-      completer.complete(result?.dartify() as String?);
-    }
-  });
-  reader.onError.first.then((_) {
-    if (!completer.isCompleted) completer.complete(null);
-  });
+  reader.addEventListener(
+    'loadend',
+    ((web.Event _) {
+      if (!completer.isCompleted) {
+        final result = reader.result;
+        completer.complete(result?.dartify() as String?);
+      }
+    }).toJS,
+  );
+  reader.addEventListener(
+    'error',
+    ((web.Event _) {
+      if (!completer.isCompleted) completer.complete(null);
+    }).toJS,
+  );
   reader.readAsDataURL(file);
   return completer.future;
 }
@@ -52,19 +62,25 @@ Future<String?> _readAsDataUrl(web.File file) {
 Future<Uint8List?> _readAsBytes(web.File file) {
   final completer = Completer<Uint8List?>();
   final reader = web.FileReader();
-  reader.onLoadEnd.first.then((_) {
-    if (!completer.isCompleted) {
-      final result = reader.result;
-      if (result != null && result.isA<JSArrayBuffer>()) {
-        completer.complete((result as JSArrayBuffer).toDart.asUint8List());
-      } else {
-        completer.complete(null);
+  reader.addEventListener(
+    'loadend',
+    ((web.Event _) {
+      if (!completer.isCompleted) {
+        final result = reader.result;
+        if (result != null && result.isA<JSArrayBuffer>()) {
+          completer.complete((result as JSArrayBuffer).toDart.asUint8List());
+        } else {
+          completer.complete(null);
+        }
       }
-    }
-  });
-  reader.onError.first.then((_) {
-    if (!completer.isCompleted) completer.complete(null);
-  });
+    }).toJS,
+  );
+  reader.addEventListener(
+    'error',
+    ((web.Event _) {
+      if (!completer.isCompleted) completer.complete(null);
+    }).toJS,
+  );
   reader.readAsArrayBuffer(file);
   return completer.future;
 }
@@ -78,38 +94,45 @@ Future<String?> pickWebAvatarDataUrl() async {
 
   final completer = Completer<String?>();
   final img = web.HTMLImageElement();
-  img.onLoad.first.then((_) {
-    const targetSize = 256;
-    final canvas = web.HTMLCanvasElement()
-      ..width = targetSize
-      ..height = targetSize;
-    final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D?;
-    if (ctx == null) {
-      completer.complete(dataUrl);
-      return;
-    }
-    final w = img.naturalWidth.toDouble();
-    final h = img.naturalHeight.toDouble();
-    final side = w < h ? w : h;
-    final sx = (w - side) / 2;
-    final sy = (h - side) / 2;
-    ctx.drawImage(
-      img,
-      sx,
-      sy,
-      side,
-      side,
-      0,
-      0,
-      targetSize.toDouble(),
-      targetSize.toDouble(),
-    );
-    final compressed = canvas.toDataURL('image/jpeg', 0.82.toJS);
-    completer.complete(compressed);
-  });
-  img.onError.first.then((_) {
-    if (!completer.isCompleted) completer.complete(null);
-  });
+  img.addEventListener(
+    'load',
+    ((web.Event _) {
+      if (completer.isCompleted) return;
+      const targetSize = 256;
+      final canvas = web.HTMLCanvasElement()
+        ..width = targetSize
+        ..height = targetSize;
+      final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D?;
+      if (ctx == null) {
+        completer.complete(dataUrl);
+        return;
+      }
+      final w = img.naturalWidth.toDouble();
+      final h = img.naturalHeight.toDouble();
+      final side = w < h ? w : h;
+      final sx = (w - side) / 2;
+      final sy = (h - side) / 2;
+      ctx.drawImage(
+        img,
+        sx,
+        sy,
+        side,
+        side,
+        0,
+        0,
+        targetSize.toDouble(),
+        targetSize.toDouble(),
+      );
+      final compressed = canvas.toDataURL('image/jpeg', 0.82.toJS);
+      completer.complete(compressed);
+    }).toJS,
+  );
+  img.addEventListener(
+    'error',
+    ((web.Event _) {
+      if (!completer.isCompleted) completer.complete(null);
+    }).toJS,
+  );
   img.src = dataUrl;
   return completer.future;
 }
