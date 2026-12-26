@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/authentication/auth_user.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -248,8 +249,10 @@ class EventsScreen extends StatefulWidget {
 }
 
 class _EventsScreenState extends State<EventsScreen> {
-  int _selected = 0;
+  String _selectedTab = 'university';
   Stream<List<StudentBulletin>>? _bulletinsStream;
+
+  bool get _isClubTab => _selectedTab == 'club';
 
   @override
   void initState() {
@@ -297,6 +300,12 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   Widget build(BuildContext context) {
     final stream = _bulletinsStream;
+    final isDark = AppColors.isDark(context);
+    final tabTextStyle = const TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+    );
+
     return StudentPageScaffold(
       title: 'Events',
       body: SingleChildScrollView(
@@ -309,21 +318,82 @@ class _EventsScreenState extends State<EventsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _BulletinTabButton(
-                    label: 'University Bulletin',
-                    selected: _selected == 0,
-                    onTap: () => setState(() => _selected = 0),
+            ShadTabs<String>(
+              value: _selectedTab,
+              onChanged: (value) => setState(() => _selectedTab = value),
+              tabsGap: 6,
+              padding: const EdgeInsets.all(4),
+              decoration: ShadDecoration(
+                color: isDark
+                    ? AppColors.darkSurface
+                    : const Color(0xFFE2E8F0).withValues(alpha: 0.6),
+                border: ShadBorder.all(
+                  color: AppColors.borderOf(context),
+                  width: 1,
+                  radius: BorderRadius.circular(16),
+                ),
+              ),
+              tabs: [
+                ShadTab<String>(
+                  value: 'university',
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  backgroundColor: Colors.transparent,
+                  hoverBackgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.white.withValues(alpha: 0.5),
+                  selectedBackgroundColor: AppColors.brandCyan,
+                  selectedHoverBackgroundColor: AppColors.brandCyan,
+                  foregroundColor: AppColors.inkOf(context),
+                  selectedForegroundColor: AppColors.white,
+                  textStyle: tabTextStyle,
+                  decoration: ShadDecoration(
+                    border: ShadBorder.all(
+                      color: Colors.transparent,
+                      width: 0,
+                      radius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Flexible(
+                    child: Text(
+                      'University Bulletin',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _BulletinTabButton(
-                    label: 'Club Bulletins',
-                    selected: _selected == 1,
-                    onTap: () => setState(() => _selected = 1),
+                ShadTab<String>(
+                  value: 'club',
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  backgroundColor: Colors.transparent,
+                  hoverBackgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.white.withValues(alpha: 0.5),
+                  selectedBackgroundColor: AppColors.brandCyan,
+                  selectedHoverBackgroundColor: AppColors.brandCyan,
+                  foregroundColor: AppColors.inkOf(context),
+                  selectedForegroundColor: AppColors.white,
+                  textStyle: tabTextStyle,
+                  decoration: ShadDecoration(
+                    border: ShadBorder.all(
+                      color: Colors.transparent,
+                      width: 0,
+                      radius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Flexible(
+                    child: Text(
+                      'Club Bulletins',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
@@ -346,7 +416,7 @@ class _EventsScreenState extends State<EventsScreen> {
                   }
                   final all = snapshot.data ?? const <StudentBulletin>[];
                   final filtered = all
-                      .where((b) => _selected == 1 ? b.isClub : !b.isClub)
+                      .where((b) => _isClubTab ? b.isClub : !b.isClub)
                       .toList();
                   return AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
@@ -363,11 +433,13 @@ class _EventsScreenState extends State<EventsScreen> {
                     },
                     child: filtered.isEmpty
                         ? KeyedSubtree(
-                            key: ValueKey('empty-$_selected'),
+                            key: ValueKey('empty-$_selectedTab'),
                             child: _buildEmptyState(),
                           )
                         : Column(
-                            key: ValueKey('list-$_selected-${filtered.length}'),
+                            key: ValueKey(
+                              'list-$_selectedTab-${filtered.length}',
+                            ),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               for (var i = 0; i < filtered.length; i++) ...[
@@ -393,9 +465,9 @@ class _EventsScreenState extends State<EventsScreen> {
 
   Widget _buildEmptyState() {
     return StudentEmptyState(
-      title: _selected == 0 ? 'No university bulletins' : 'No club bulletins',
+      title: _isClubTab ? 'No club bulletins' : 'No university bulletins',
       message: 'No announcements yet. Check back soon.',
-      icon: Icons.campaign_outlined,
+      icon: LucideIcons.megaphone,
     );
   }
 }
@@ -426,19 +498,40 @@ class _BulletinCard extends StatelessWidget {
         ? const Color(0xFF172231)
         : const Color(0xFFF8FAFC);
 
-    final detailRows = <(String, String)>[
-      if (bulletin.eventDate != null) ('Date', bulletin.eventDate!),
-      if (bulletin.eventTime != null) ('Time', bulletin.eventTime!),
-      if (bulletin.eventVenue != null) ('Venue', bulletin.eventVenue!),
-      if (bulletin.eventDeadline != null) ('Deadline', bulletin.eventDeadline!),
+    final detailRows = <(IconData, String, String)>[
+      if (bulletin.eventDate != null)
+        (LucideIcons.calendar, 'Date', bulletin.eventDate!),
+      if (bulletin.eventTime != null)
+        (LucideIcons.clock, 'Time', bulletin.eventTime!),
+      if (bulletin.eventVenue != null)
+        (LucideIcons.mapPin, 'Venue', bulletin.eventVenue!),
+      if (bulletin.eventDeadline != null)
+        (LucideIcons.hourglass, 'Deadline', bulletin.eventDeadline!),
     ];
 
-    return StudentCard(
+    return ShadCard(
       padding: const EdgeInsets.all(AppSpacing.md),
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
+      ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: circular org icon + UPPERCASE organizer label + publish date
+          // Header: circular org icon + ShadBadge organizer label + publish date
           Row(
             children: [
               Container(
@@ -449,9 +542,9 @@ class _BulletinCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isClub ? Icons.groups_outlined : Icons.school_outlined,
+                  isClub ? LucideIcons.users : LucideIcons.graduationCap,
                   color: accent,
-                  size: 20,
+                  size: 18,
                 ),
               ),
               const SizedBox(width: 12),
@@ -459,19 +552,28 @@ class _BulletinCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      bulletin.authorLabel.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
+                    ShadBadge.secondary(
+                      backgroundColor: accentTint,
+                      hoverBackgroundColor: accentTint,
+                      foregroundColor: accent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        bulletin.authorLabel.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
                     if (bulletin.publishDate != null) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         bulletin.publishDate!,
                         style: TextStyle(
@@ -511,7 +613,7 @@ class _BulletinCard extends StatelessWidget {
             ),
           ],
 
-          // Optional structured Figma event detail box
+          // Optional structured event detail box with Lucide icons
           if (detailRows.isNotEmpty) ...[
             const SizedBox(height: 14),
             Container(
@@ -525,14 +627,23 @@ class _BulletinCard extends StatelessWidget {
               child: Column(
                 children: [
                   for (var i = 0; i < detailRows.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 7),
+                    if (i > 0) const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          width: 78,
-                          child: Text(
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
                             detailRows[i].$1,
+                            size: 14,
+                            color: AppColors.mutedOf(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 68,
+                          child: Text(
+                            detailRows[i].$2,
                             style: TextStyle(
                               color: AppColors.mutedOf(context),
                               fontSize: 12.5,
@@ -542,7 +653,7 @@ class _BulletinCard extends StatelessWidget {
                         ),
                         Expanded(
                           child: Text(
-                            detailRows[i].$2,
+                            detailRows[i].$3,
                             style: TextStyle(
                               color: AppColors.inkOf(context),
                               fontSize: 12.5,
@@ -558,7 +669,7 @@ class _BulletinCard extends StatelessWidget {
             ),
           ],
 
-          // Optional Figma Attachment tile -> Document Preview
+          // Optional Attachment tile -> Document Preview
           if (bulletin.hasAttachment) ...[
             const SizedBox(height: 14),
             Text(
@@ -598,10 +709,10 @@ class _BulletinCard extends StatelessWidget {
                         ),
                         child: Icon(
                           bulletin.isPdfAttachment
-                              ? Icons.description_outlined
-                              : Icons.image_outlined,
+                              ? LucideIcons.fileText
+                              : LucideIcons.image,
                           color: accent,
-                          size: 20,
+                          size: 18,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -632,7 +743,11 @@ class _BulletinCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right_rounded, color: accent, size: 22),
+                      Icon(
+                        LucideIcons.chevronRight,
+                        color: accent,
+                        size: 20,
+                      ),
                     ],
                   ),
                 ),
@@ -640,57 +755,6 @@ class _BulletinCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _BulletinTabButton extends StatelessWidget {
-  const _BulletinTabButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    return Material(
-      color: selected ? AppColors.brandCyan : AppColors.surfaceOf(context),
-      elevation: isDark ? 0 : 2,
-      shadowColor: AppColors.ink.withValues(alpha: 0.08),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: isDark && !selected
-            ? const BorderSide(color: AppColors.darkBorder)
-            : BorderSide.none,
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: SizedBox(
-          height: 54,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? AppColors.white : AppColors.inkOf(context),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

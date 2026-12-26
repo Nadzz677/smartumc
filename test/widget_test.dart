@@ -215,6 +215,8 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentApplication(
           user: authRepository.user!,
           authService: service,

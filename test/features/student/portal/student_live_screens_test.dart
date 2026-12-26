@@ -117,6 +117,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: EventsScreen(repository: repo),
       ),
     );
@@ -194,6 +195,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
+          builder: AppTheme.shadBuilder,
           home: EventsScreen(repository: repo),
         ),
       );

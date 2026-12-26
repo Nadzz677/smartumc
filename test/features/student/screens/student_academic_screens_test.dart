@@ -44,7 +44,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: child));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
+        home: child,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -190,7 +196,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.dark, home: const EventsScreen()),
+      MaterialApp(
+        theme: AppTheme.dark,
+        builder: AppTheme.shadBuilder,
+        home: const EventsScreen(),
+      ),
     );
     await tester.pumpAndSettle();
 
