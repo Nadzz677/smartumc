@@ -10,10 +10,12 @@ export {
   closeAttendanceSession,
   createAttendanceSession,
   getAttendanceQr,
+  getLecturerOfferingStudents,
   getLecturerSessionAttendance,
   getStudentAttendanceHistory,
   listLecturerAttendanceSessions,
   openAttendanceSession,
+  setLecturerStudentAttendance,
   submitAttendance,
 } from './attendance';
 
@@ -27,12 +29,14 @@ export {
   listAuditLogs,
   listUsers,
   resetAdminPassword,
+  resetUserPassword,
   updateStudentProfile,
   updateUserStatus,
 } from './admin/users';
 
 export {
   assignStudentEnrollment,
+  deletePortalRecord,
   submitSupportTicket,
   updateEnrollmentStatus,
   updateSupportTicket,

@@ -366,9 +366,19 @@ export function summarizeStudentAttendanceHistory(
   for (const session of enrolledSessions) {
     const record = bySession.get(session.sessionId);
     if (record) {
-      const indicator = record.displayIndicator ?? null;
-      if (indicator === 'green') verifiedCount += 1;
-      else if (indicator === 'yellow') unverifiedCount += 1;
+      const isMarkedAbsent =
+        record.submissionStatus === 'not_submitted' ||
+        record.displayIndicator === 'red';
+      const indicator: AttendanceIndicator = isMarkedAbsent
+        ? 'red'
+        : (record.displayIndicator ?? null);
+      if (isMarkedAbsent) {
+        missingCount += 1;
+      } else if (indicator === 'green') {
+        verifiedCount += 1;
+      } else if (indicator === 'yellow') {
+        unverifiedCount += 1;
+      }
       rows.push({
         sessionId: session.sessionId,
         courseOfferingId: session.courseOfferingId,
@@ -382,8 +392,8 @@ export function summarizeStudentAttendanceHistory(
         venue: session.venue,
         attendanceMode: session.attendanceMode,
         displayIndicator: indicator,
-        submissionStatus: 'submitted',
-        scanAt: record.scanAt ?? null,
+        submissionStatus: isMarkedAbsent ? 'not_submitted' : 'submitted',
+        scanAt: isMarkedAbsent ? null : (record.scanAt ?? null),
         lecturerJudgementStatus: record.lecturerJudgementStatus ?? 'pending',
       });
     } else if (session.status === 'closed') {

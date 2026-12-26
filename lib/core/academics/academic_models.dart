@@ -98,6 +98,7 @@ class TimetableEntry {
     required this.groupId,
     required this.venue,
     required this.lecturerUid,
+    this.lecturerName,
     this.classDate,
     this.courseCode,
     this.attendanceStatus,
@@ -112,6 +113,7 @@ class TimetableEntry {
   final String groupId;
   final String venue;
   final String lecturerUid;
+  final String? lecturerName;
   final DateTime? classDate;
   final String? courseCode;
   final String? attendanceStatus;
@@ -152,7 +154,7 @@ class TimetableEntry {
         'Timetable type and class date do not match.',
       );
     }
-    for (final key in ['courseCode', 'attendanceStatus', 'notes']) {
+    for (final key in ['courseCode', 'attendanceStatus', 'notes', 'lecturerName']) {
       if (data[key] != null && data[key] is! String) {
         throw FormatException('Invalid optional timetable field: $key.');
       }
@@ -166,6 +168,10 @@ class TimetableEntry {
       groupId: data['groupId'] as String,
       venue: data['venue'] as String,
       lecturerUid: data['lecturerUid'] as String,
+      lecturerName: data['lecturerName'] is String &&
+              (data['lecturerName'] as String).trim().isNotEmpty
+          ? (data['lecturerName'] as String).trim()
+          : null,
       classDate: classDate,
       courseCode: data['courseCode'] is String
           ? data['courseCode'] as String

@@ -103,9 +103,34 @@ class _StubAdminRepo implements AdminRepository {
         semesters: [
           {'id': 'DIT-2026-2027-S1', 'displayName': 'Semester 1 (2026/2027)'},
         ],
-        courses: [],
-        offerings: [],
-        enrollments: [],
+        courses: [
+          {
+            'id': 'ITC1013',
+            'courseCode': 'ITC1013',
+            'courseName': 'Programming Fundamentals',
+            'creditHours': 3,
+          },
+        ],
+        offerings: [
+          {
+            'id': 'off-itc1013-g01',
+            'courseId': 'ITC1013',
+            'semesterId': 'DIT-2026-2027-S1',
+            'groupId': 'G01',
+            'lecturerUid': 'lec-1',
+            'lecturerName': 'Dr. Amir Hassan',
+          },
+        ],
+        enrollments: [
+          {
+            'id': 'off-itc1013-g01_stu-1',
+            'studentUid': 'stu-1',
+            'courseOfferingId': 'off-itc1013-g01',
+            'semesterId': 'DIT-2026-2027-S1',
+            'groupId': 'G01',
+            'status': 'enrolled',
+          },
+        ],
         bulletins: [],
         calendarEvents: [],
         academicResults: [],
@@ -136,7 +161,13 @@ class _StubAdminRepo implements AdminRepository {
   Future<void> resetAdminPassword({required String targetUid, required String newPassword}) async {}
 
   @override
+  Future<void> resetUserPassword({required String targetUid, required String newPassword}) async {}
+
+  @override
   Future<void> deleteAdminAccount(String targetUid) async {}
+
+  @override
+  Future<void> deletePortalRecord({required String entityType, required String recordId}) async {}
 
   @override
   Future<List<Map<String, dynamic>>> listAuditLogs() async => const [];
@@ -211,16 +242,21 @@ class _StubLecturerAcademicRepo implements AcademicRepository {
 }
 
 class _StubLecturerAttendanceRepo implements LecturerAttendanceRepository {
+  String sessionStatus = 'open';
+  bool studentAttended = true;
+  bool closeCalled = false;
+  (String, String, bool)? lastOverride;
+
   @override
   Future<List<LecturerSessionSummary>> listSessions({String? courseOfferingId}) async =>
-      const [
+      [
         LecturerSessionSummary(
           sessionId: 'sess-1',
           courseOfferingId: 'off-1',
           semesterId: 'DIT-2026-2027-S1',
           attendanceMode: 'physical',
           qrMode: 'dynamic',
-          status: 'open',
+          status: sessionStatus,
           classDate: '2026-10-13',
           scheduleDay: 'Tuesday',
           startTime: '09:00',
@@ -232,21 +268,46 @@ class _StubLecturerAttendanceRepo implements LecturerAttendanceRepository {
 
   @override
   Future<LecturerSessionAttendanceDetail> getSessionAttendance(String sessionId) async =>
-      const LecturerSessionAttendanceDetail(
+      LecturerSessionAttendanceDetail(
         sessionId: 'sess-1',
-        status: 'open',
+        status: sessionStatus,
         attendanceMode: 'physical',
         students: [
           LecturerRosterStudent(
             studentUid: 'stu-1',
             displayName: 'Aina Sofea',
             matricNumber: 'dit2026001',
-            attendanceSubmissionStatus: 'submitted',
-            displayIndicator: 'green',
-            scanAt: '2026-10-13T09:02:00Z',
+            attendanceSubmissionStatus: studentAttended ? 'submitted' : 'not_submitted',
+            displayIndicator: studentAttended ? 'green' : 'red',
+            scanAt: studentAttended ? '2026-10-13T09:02:00Z' : null,
+            lecturerJudgementStatus: studentAttended ? 'pending' : 'marked_absent',
           ),
         ],
       );
+
+  @override
+  Future<List<LecturerOfferingStudent>> getOfferingStudents(
+    String courseOfferingId,
+  ) async => const [
+    LecturerOfferingStudent(
+      studentUid: 'stu-1',
+      displayName: 'Aina Sofea',
+      matricNumber: 'dit2026001',
+      contactEmail: 'aina@example.com',
+      programme: 'Diploma in Information Technology',
+    ),
+  ];
+
+  @override
+  Future<void> setStudentAttendance({
+    required String sessionId,
+    required String studentUid,
+    required bool attended,
+    String? note,
+  }) async {
+    lastOverride = (sessionId, studentUid, attended);
+    studentAttended = attended;
+  }
 
   @override
   Future<String> createSession({
@@ -258,10 +319,15 @@ class _StubLecturerAttendanceRepo implements LecturerAttendanceRepository {
   }) async => 'sess-2';
 
   @override
-  Future<void> openSession(String sessionId) async {}
+  Future<void> openSession(String sessionId) async {
+    sessionStatus = 'open';
+  }
 
   @override
-  Future<void> closeSession(String sessionId) async {}
+  Future<void> closeSession(String sessionId) async {
+    closeCalled = true;
+    sessionStatus = 'closed';
+  }
 
   @override
   Future<LecturerQrTokenResult> getAttendanceQr(String sessionId) async =>
@@ -326,6 +392,9 @@ void main() {
     expect(find.text('Welcome back, Administrator'), findsOneWidget);
     expect(find.text('Aina Sofea'), findsOneWidget);
     expect(find.text('Support & System Management'), findsNothing);
+    expect(find.text('OVERVIEW'), findsOneWidget);
+    expect(find.text('PEOPLE & ACADEMICS'), findsOneWidget);
+    expect(find.text('CAMPUS & GOVERNANCE'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('admin-sign-out')));
     await tester.pumpAndSettle();
@@ -337,6 +406,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Student Management'), findsWidgets);
     expect(find.byKey(const ValueKey('admin-add-student-cta')), findsOneWidget);
+
+    // Course Registration resolves studentUid and courseOfferingId to readable names
+    await tester.tap(find.byKey(const ValueKey('admin-nav-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('Aina Sofea'), findsOneWidget);
+    expect(find.text('DIT2026001'), findsOneWidget);
+    expect(
+      find.text('ITC1013 · Programming Fundamentals (G01)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('LecturerWebApplication renders Figma sidebar, Overview, Attendance, QR Details, and Profile', (
@@ -348,6 +427,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final authService = AuthService(repository: _StubAuthRepo());
+    final attendanceRepo = _StubLecturerAttendanceRepo();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -360,7 +440,7 @@ void main() {
           ),
           authService: authService,
           academicRepository: _StubLecturerAcademicRepo(),
-          attendanceRepository: _StubLecturerAttendanceRepo(),
+          attendanceRepository: attendanceRepo,
         ),
       ),
     );
@@ -379,21 +459,47 @@ void main() {
     expect(find.text('Aina Sofea'), findsOneWidget);
     expect(find.text('Location Verified'), findsWidgets);
 
-    // QR Session Details screen
-    await tester.tap(find.byKey(const ValueKey('lecturer-nav-3')));
+    // Student Roster screen (full subject list + manual attendance toggle)
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Subject Student Roster (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('roster-absent-stu-1')));
+    await tester.pumpAndSettle();
+    expect(attendanceRepo.lastOverride, ('sess-1', 'stu-1', false));
+
+    // QR Session Details screen (enlarged QR + Close Session Early)
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-4')));
     await tester.pumpAndSettle();
     expect(find.text('QR Attendance Code'), findsOneWidget);
     expect(find.text('Stage 4C Preview'), findsOneWidget);
+    final qrBox = tester.getSize(
+      find.byKey(const ValueKey('qr-details-large-frame')),
+    );
+    expect(qrBox.width, greaterThanOrEqualTo(400));
+
+    await tester.tap(find.byKey(const ValueKey('qr-card-close-session-btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Close Session'));
+    await tester.pumpAndSettle();
+    expect(attendanceRepo.closeCalled, isTrue);
+    expect(find.byKey(const ValueKey('qr-session-empty-state')), findsOneWidget);
+    expect(find.byKey(const ValueKey('qr-details-large-frame')), findsNothing);
 
     // Class Schedule screen
-    await tester.tap(find.byKey(const ValueKey('lecturer-nav-4')));
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-5')));
     await tester.pumpAndSettle();
     expect(find.text('Tuesday'), findsOneWidget);
 
-    // My Profile screen
-    await tester.tap(find.byKey(const ValueKey('lecturer-nav-5')));
+    // My Profile screen (cleaned up defaults, Staff ID instead of raw Account UID)
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-6')));
     await tester.pumpAndSettle();
+    expect(find.text('Attendance Session Defaults'), findsOneWidget);
+    expect(find.text('Staff ID'), findsOneWidget);
+    expect(find.text('Account UID'), findsNothing);
+    expect(
+      find.text('Email notifications for unverified scans'),
+      findsNothing,
+    );
     expect(find.text('Teaching Load & Subjects'), findsOneWidget);
-    expect(find.text('Account & Preferences'), findsOneWidget);
   });
 }

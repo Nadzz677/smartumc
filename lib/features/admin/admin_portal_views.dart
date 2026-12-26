@@ -7,10 +7,10 @@ import 'admin_models.dart';
 import 'admin_repository.dart';
 import 'admin_student_views.dart';
 
-/// Connected management tables + creation dialogs for the remaining Super Admin
+/// Connected management tables + creation/edit/delete modals for the Admin
 /// sidebar modules (Lecturers, Academic Management, Course Registration,
-/// Class Scheduling, Bulletins, Academic Calendar, Results, Support Tickets).
-class AdminPortalSectionView extends StatelessWidget {
+/// Class Scheduling, Bulletins, Academic Calendar, Academic Results).
+class AdminPortalSectionView extends StatefulWidget {
   const AdminPortalSectionView({
     required this.sectionIndex,
     required this.repository,
@@ -29,8 +29,231 @@ class AdminPortalSectionView extends StatelessWidget {
   final Future<void> Function() onRefresh;
 
   @override
+  State<AdminPortalSectionView> createState() => _AdminPortalSectionViewState();
+}
+
+class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
+  final _searchCtrl = TextEditingController();
+
+  AdminRepository get repository => widget.repository;
+  AdminPortalCatalog get catalog => widget.catalog;
+  List<AdminUserRecord> get students => widget.students;
+  List<AdminUserRecord> get lecturers => widget.lecturers;
+  Future<void> Function() get onRefresh => widget.onRefresh;
+
+  @override
+  void didUpdateWidget(covariant AdminPortalSectionView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sectionIndex != widget.sectionIndex) {
+      _searchCtrl.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _query => _searchCtrl.text.trim().toLowerCase();
+
+  Map<String, AdminUserRecord> get _studentByUid => {
+    for (final s in students) s.uid: s,
+  };
+
+  Map<String, AdminUserRecord> get _lecturerByUid => {
+    for (final l in lecturers) l.uid: l,
+  };
+
+  Map<String, Map<String, dynamic>> get _courseById => {
+    for (final c in catalog.courses) (c['id'] as String): c,
+  };
+
+  Map<String, Map<String, dynamic>> get _offeringById => {
+    for (final o in catalog.offerings) (o['id'] as String): o,
+  };
+
+  String _studentPrimaryLabel(String? uid) {
+    if (uid == null || uid.isEmpty) return '-';
+    final stu = _studentByUid[uid];
+    if (stu == null) return uid;
+    return stu.displayName;
+  }
+
+  String? _studentMatricLabel(String? uid) {
+    if (uid == null || uid.isEmpty) return null;
+    final stu = _studentByUid[uid];
+    final matric = stu?.matricNumber;
+    if (matric == null || matric.isEmpty) return null;
+    return matric.toUpperCase();
+  }
+
+  String _courseReadableLabel(String? courseId) {
+    if (courseId == null || courseId.isEmpty) return '-';
+    final c = _courseById[courseId];
+    if (c == null) return courseId;
+    final code = c['courseCode'] as String?;
+    final name = (c['courseName'] as String?) ?? courseId;
+    return code != null && code.isNotEmpty ? '$code · $name' : name;
+  }
+
+  String _offeringReadableLabel(String? offeringId) {
+    if (offeringId == null || offeringId.isEmpty) return '-';
+    final o = _offeringById[offeringId];
+    if (o == null) return offeringId;
+    final courseLabel = _courseReadableLabel(o['courseId'] as String?);
+    final group = (o['groupId'] as String?) ?? '';
+    return group.isNotEmpty ? '$courseLabel ($group)' : courseLabel;
+  }
+
+  String _lecturerReadableLabel(Map<String, dynamic> offering) {
+    final savedName = offering['lecturerName'] as String?;
+    if (savedName != null && savedName.trim().isNotEmpty) return savedName;
+    final uid = offering['lecturerUid'] as String?;
+    if (uid == null || uid.isEmpty) return '-';
+    return _lecturerByUid[uid]?.displayName ?? uid;
+  }
+
+  Widget _studentCell(String? studentUid) {
+    final name = _studentPrimaryLabel(studentUid);
+    final matric = _studentMatricLabel(studentUid);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+        if (matric != null)
+          Text(
+            matric,
+            style: const TextStyle(color: AppColors.slate, fontSize: 11.5),
+          ),
+      ],
+    );
+  }
+
+  Widget _searchBar(String hint) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: adminSurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: TextField(
+          controller: _searchCtrl,
+          decoration: adminInputDecoration(
+            hintText: hint,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () => setState(_searchCtrl.clear),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteRecord({
+    required BuildContext context,
+    required String entityType,
+    required String recordId,
+    required String displayLabel,
+  }) async {
+    final confirmed = await showAdminFormModal<bool>(
+      context: context,
+      builder: (ctx) => AdminFormModal(
+        title: 'Delete Record',
+        subtitle: 'Permanently remove "$displayLabel"?',
+        icon: Icons.delete_outline,
+        primaryLabel: 'Delete',
+        maxWidth: 460,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: const Text(
+          'This action removes the record from Cloud Firestore and logs an administrative audit entry. Active dependencies (such as enrolled students) are protected automatically.',
+          style: TextStyle(color: Color(0xFF334155), fontSize: 14, height: 1.5),
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await repository.deletePortalRecord(
+        entityType: entityType,
+        recordId: recordId,
+      );
+      await onRefresh();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Deleted "$displayLabel".')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to delete: $e')),
+      );
+    }
+  }
+
+  Future<void> _openResetLecturerPasswordDialog(
+    BuildContext context,
+    AdminUserRecord lecturer,
+  ) async {
+    final pwCtrl = TextEditingController();
+    final ok = await showAdminFormModal<bool>(
+      context: context,
+      builder: (ctx) => AdminFormModal(
+        title: 'Reset Lecturer Password',
+        subtitle:
+            'Set a new password for ${lecturer.displayName} (${lecturer.staffId ?? lecturer.email}).',
+        icon: Icons.lock_reset_outlined,
+        primaryLabel: 'Reset Password',
+        maxWidth: 500,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: AdminLabeledField(
+          label: 'New Password',
+          requiredField: true,
+          child: TextField(
+            controller: pwCtrl,
+            decoration: adminInputDecoration(
+              hintText: 'Minimum 6 characters',
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && pwCtrl.text.trim().length >= 6) {
+      try {
+        await repository.resetUserPassword(
+          targetUid: lecturer.uid,
+          newPassword: pwCtrl.text,
+        );
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Password reset for ${lecturer.displayName}.'),
+          ),
+        );
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to reset password: $e')),
+        );
+      }
+    }
+    pwCtrl.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return switch (sectionIndex) {
+    return switch (widget.sectionIndex) {
       2 => _buildLecturers(context),
       3 => _buildCourses(context),
       4 => _buildEnrollments(context),
@@ -38,7 +261,6 @@ class AdminPortalSectionView extends StatelessWidget {
       6 => _buildScheduling(context),
       7 => _buildBulletins(context),
       8 => _buildCalendar(context),
-      9 => _buildTickets(context),
       _ => const SizedBox.shrink(),
     };
   }
@@ -84,54 +306,93 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildLecturers(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? lecturers
+        : lecturers.where((l) {
+            final hay = [
+              l.displayName,
+              l.staffId,
+              l.department,
+              l.email,
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
           title: 'Lecturer Management',
-          subtitle: 'Manage faculty profiles, department assignments, and teaching accounts.',
+          subtitle:
+              'Manage faculty profiles, department assignments, and teaching accounts.',
           ctaLabel: '+ Add New Lecturer',
           onCta: () => _openAddLecturerDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search lecturers by name, staff ID, or department...'),
         adminSurfaceCard(
-          child: lecturers.isEmpty
-              ? const Text('No lecturers found yet. Click "+ Add New Lecturer" to provision one.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Lecturer Name')),
-                      DataColumn(label: Text('Staff ID')),
-                      DataColumn(label: Text('Department')),
-                      DataColumn(label: Text('Login Email')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Action')),
-                    ],
-                    rows: lecturers.map((l) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(l.displayName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                          DataCell(Text(l.staffId ?? '-')),
-                          DataCell(Text(l.department ?? '-')),
-                          DataCell(Text(l.email)),
-                          DataCell(adminStatusBadge(l.status)),
-                          DataCell(
-                            TextButton(
-                              onPressed: () async {
-                                await repository.updateUserStatus(
-                                  targetUid: l.uid,
-                                  status: l.status == 'active' ? 'inactive' : 'active',
-                                );
-                                await onRefresh();
-                              },
-                              child: Text(l.status == 'active' ? 'Deactivate' : 'Activate'),
-                            ),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No lecturers found matching your search.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Lecturer Name')),
+                    DataColumn(label: Text('Staff ID')),
+                    DataColumn(label: Text('Department')),
+                    DataColumn(label: Text('Login Alias')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((l) {
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            l.displayName,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                        DataCell(Text(l.staffId ?? '-')),
+                        DataCell(Text(l.department ?? '-')),
+                        DataCell(Text(l.email)),
+                        DataCell(adminStatusBadge(l.status)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    _openResetLecturerPasswordDialog(
+                                      context,
+                                      l,
+                                    ),
+                                child: const Text('Reset Password'),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await repository.updateUserStatus(
+                                    targetUid: l.uid,
+                                    status: l.status == 'active'
+                                        ? 'inactive'
+                                        : 'active',
+                                  );
+                                  await onRefresh();
+                                },
+                                child: Text(
+                                  l.status == 'active'
+                                      ? 'Deactivate'
+                                      : 'Activate',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -139,6 +400,17 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildCourses(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.courses
+        : catalog.courses.where((c) {
+            final hay = [
+              c['courseCode'],
+              c['courseName'],
+              c['programme'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -149,31 +421,68 @@ class AdminPortalSectionView extends StatelessWidget {
           onCta: () => _openAddCourseDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search courses by code or course name...'),
         adminSurfaceCard(
-          child: catalog.courses.isEmpty
-              ? const Text('No courses in catalogue yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Code')),
-                      DataColumn(label: Text('Course Name')),
-                      DataColumn(label: Text('Credits')),
-                      DataColumn(label: Text('Programme')),
-                      DataColumn(label: Text('Status')),
-                    ],
-                    rows: catalog.courses.map((c) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((c['courseCode'] as String?) ?? 'Pending')),
-                          DataCell(Text((c['courseName'] as String?) ?? c['id'] as String)),
-                          DataCell(Text('${c['creditHours'] ?? '-'}')),
-                          DataCell(Text((c['programme'] as String?) ?? 'DIT')),
-                          DataCell(adminStatusBadge((c['status'] as String?) ?? 'active')),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No courses found in catalogue.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Code')),
+                    DataColumn(label: Text('Course Name')),
+                    DataColumn(label: Text('Credits')),
+                    DataColumn(label: Text('Programme')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((c) {
+                    final id = c['id'] as String;
+                    final code = (c['courseCode'] as String?) ?? id;
+                    final name = (c['courseName'] as String?) ?? id;
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            code,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        DataCell(Text(name)),
+                        DataCell(Text('${c['creditHours'] ?? '-'}')),
+                        DataCell(Text((c['programme'] as String?) ?? 'DIT')),
+                        DataCell(
+                          adminStatusBadge((c['status'] as String?) ?? 'active'),
+                        ),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    _openAddCourseDialog(context, existing: c),
+                                child: const Text('Edit'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                onPressed: () => _confirmDeleteRecord(
+                                  context: context,
+                                  entityType: 'course',
+                                  recordId: id,
+                                  displayLabel: '$code · $name',
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -181,55 +490,82 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildEnrollments(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.enrollments
+        : catalog.enrollments.where((e) {
+            final uid = e['studentUid'] as String?;
+            final offId = e['courseOfferingId'] as String?;
+            final hay = [
+              _studentPrimaryLabel(uid),
+              _studentMatricLabel(uid),
+              _offeringReadableLabel(offId),
+              e['semesterId'],
+              e['status'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
           title: 'Course Registration',
-          subtitle: 'Assign student course enrollments and review registration statuses.',
+          subtitle:
+              'Assign student course enrollments and review registration statuses.',
           ctaLabel: '+ New Enrollment',
           onCta: () => _openAssignEnrollmentDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search enrollments by student name, matric no, or course...'),
         adminSurfaceCard(
-          child: catalog.enrollments.isEmpty
-              ? const Text('No course enrollments found yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Student UID')),
-                      DataColumn(label: Text('Offering')),
-                      DataColumn(label: Text('Semester')),
-                      DataColumn(label: Text('Group')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Action')),
-                    ],
-                    rows: catalog.enrollments.map((e) {
-                      final status = (e['status'] as String?) ?? 'enrolled';
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((e['studentUid'] as String?) ?? '-')),
-                          DataCell(Text((e['courseOfferingId'] as String?) ?? '-')),
-                          DataCell(Text((e['semesterId'] as String?) ?? '-')),
-                          DataCell(Text((e['groupId'] as String?) ?? '-')),
-                          DataCell(adminStatusBadge(status)),
-                          DataCell(
-                            TextButton(
-                              onPressed: () async {
-                                await repository.updateEnrollmentStatus(
-                                  enrollmentId: e['id'] as String,
-                                  status: status == 'enrolled' ? 'dropped' : 'enrolled',
-                                );
-                                await onRefresh();
-                              },
-                              child: Text(status == 'enrolled' ? 'Drop' : 'Enroll'),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No course enrollments match your search.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Student')),
+                    DataColumn(label: Text('Course & Group')),
+                    DataColumn(label: Text('Semester')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Action')),
+                  ],
+                  rows: filtered.map((e) {
+                    final status = (e['status'] as String?) ?? 'enrolled';
+                    return DataRow(
+                      cells: [
+                        DataCell(_studentCell(e['studentUid'] as String?)),
+                        DataCell(
+                          Text(
+                            _offeringReadableLabel(
+                              e['courseOfferingId'] as String?,
+                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        DataCell(Text((e['semesterId'] as String?) ?? '-')),
+                        DataCell(adminStatusBadge(status)),
+                        DataCell(
+                          TextButton(
+                            onPressed: () async {
+                              await repository.updateEnrollmentStatus(
+                                enrollmentId: e['id'] as String,
+                                status: status == 'enrolled'
+                                    ? 'dropped'
+                                    : 'enrolled',
+                              );
+                              await onRefresh();
+                            },
+                            child: Text(
+                              status == 'enrolled' ? 'Drop' : 'Re-enroll',
                             ),
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -237,48 +573,110 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildScheduling(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.offerings
+        : catalog.offerings.where((o) {
+            final hay = [
+              _courseReadableLabel(o['courseId'] as String?),
+              _lecturerReadableLabel(o),
+              o['groupId'],
+              o['venue'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
           title: 'Class Scheduling',
-          subtitle: 'Manage weekly timetables, lecture venues, and teaching slots.',
+          subtitle:
+              'Manage weekly timetables, assigned lecturers, and lecture venues.',
           ctaLabel: '+ Add Class Slot',
           onCta: () => _openAddOfferingDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search class slots by course, lecturer, group, or venue...'),
         adminSurfaceCard(
-          child: catalog.offerings.isEmpty
-              ? const Text('No class offerings scheduled yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Offering ID')),
-                      DataColumn(label: Text('Course')),
-                      DataColumn(label: Text('Group')),
-                      DataColumn(label: Text('Venue')),
-                      DataColumn(label: Text('Schedule')),
-                    ],
-                    rows: catalog.offerings.map((o) {
-                      final sched = o['schedule'] is List && (o['schedule'] as List).isNotEmpty
-                          ? Map<String, dynamic>.from((o['schedule'] as List).first as Map)
-                          : <String, dynamic>{};
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(o['id'] as String)),
-                          DataCell(Text((o['courseId'] as String?) ?? '-')),
-                          DataCell(Text((o['groupId'] as String?) ?? '-')),
-                          DataCell(Text((o['venue'] as String?) ?? '-')),
-                          DataCell(
-                            Text(
-                              '${sched['scheduleDay'] ?? '-'} ${sched['startTime'] ?? ''}-${sched['endTime'] ?? ''}',
-                            ),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No class offerings scheduled yet.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Course')),
+                    DataColumn(label: Text('Group')),
+                    DataColumn(label: Text('Lecturer')),
+                    DataColumn(label: Text('Weekly Schedule')),
+                    DataColumn(label: Text('Venue')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((o) {
+                    final id = o['id'] as String;
+                    final sched =
+                        o['schedule'] is List &&
+                            (o['schedule'] as List).isNotEmpty
+                        ? Map<String, dynamic>.from(
+                            (o['schedule'] as List).first as Map,
+                          )
+                        : <String, dynamic>{};
+                    final courseLabel = _courseReadableLabel(
+                      o['courseId'] as String?,
+                    );
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            courseLabel,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                        DataCell(Text((o['groupId'] as String?) ?? '-')),
+                        DataCell(Text(_lecturerReadableLabel(o))),
+                        DataCell(
+                          Text(
+                            '${sched['scheduleDay'] ?? '-'} · ${sched['startTime'] ?? ''}-${sched['endTime'] ?? ''}',
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            (sched['venue'] as String?) ??
+                                (o['venue'] as String?) ??
+                                '-',
+                          ),
+                        ),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () => _openAddOfferingDialog(
+                                  context,
+                                  existing: o,
+                                ),
+                                child: const Text('Edit'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                onPressed: () => _confirmDeleteRecord(
+                                  context: context,
+                                  entityType: 'courseOffering',
+                                  recordId: id,
+                                  displayLabel:
+                                      '$courseLabel (${o['groupId'] ?? id})',
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -286,65 +684,107 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildBulletins(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.bulletins
+        : catalog.bulletins.where((b) {
+            final hay = [
+              b['title'],
+              b['authorLabel'],
+              b['category'],
+              b['status'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
           title: 'Bulletin Management',
-          subtitle: 'Create and publish university or club announcements with optional PDF/image documents.',
+          subtitle:
+              'Create and publish university or club announcements with optional PDF/image documents.',
           ctaLabel: '+ New Announcement',
           onCta: () => _openBulletinDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search announcements by title, organizer, or category...'),
         adminSurfaceCard(
-          child: catalog.bulletins.isEmpty
-              ? const Text('No announcements yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Title')),
-                      DataColumn(label: Text('Organizer')),
-                      DataColumn(label: Text('Category')),
-                      DataColumn(label: Text('Attachment')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Publish Date')),
-                      DataColumn(label: Text('Action')),
-                    ],
-                    rows: catalog.bulletins.map((b) {
-                      final attachName = b['attachmentName'] as String?;
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((b['title'] as String?) ?? '-')),
-                          DataCell(Text((b['authorLabel'] as String?) ?? '-')),
-                          DataCell(Text((b['category'] as String?) ?? '-')),
-                          DataCell(
-                            Text(
-                              attachName != null && attachName.isNotEmpty
-                                  ? attachName
-                                  : '-',
-                              style: TextStyle(
-                                color: attachName != null
-                                    ? kAdminPrimaryBlue
-                                    : AppColors.slate,
-                                fontWeight: attachName != null
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No announcements found.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Title')),
+                    DataColumn(label: Text('Organizer')),
+                    DataColumn(label: Text('Category')),
+                    DataColumn(label: Text('Attachment')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Publish Date')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((b) {
+                    final id = b['id'] as String;
+                    final title = (b['title'] as String?) ?? '-';
+                    final attachName = b['attachmentName'] as String?;
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            title,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(Text((b['authorLabel'] as String?) ?? '-')),
+                        DataCell(Text((b['category'] as String?) ?? '-')),
+                        DataCell(
+                          Text(
+                            attachName != null && attachName.isNotEmpty
+                                ? attachName
+                                : '-',
+                            style: TextStyle(
+                              color: attachName != null
+                                  ? kAdminPrimaryBlue
+                                  : AppColors.slate,
+                              fontWeight: attachName != null
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          adminStatusBadge((b['status'] as String?) ?? 'draft'),
+                        ),
+                        DataCell(Text((b['publishDate'] as String?) ?? '-')),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    _openBulletinDialog(context, existing: b),
+                                child: const Text('Edit'),
                               ),
-                            ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                onPressed: () => _confirmDeleteRecord(
+                                  context: context,
+                                  entityType: 'bulletin',
+                                  recordId: id,
+                                  displayLabel: title,
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
                           ),
-                          DataCell(adminStatusBadge((b['status'] as String?) ?? 'draft')),
-                          DataCell(Text((b['publishDate'] as String?) ?? '-')),
-                          DataCell(
-                            TextButton(
-                              onPressed: () => _openBulletinDialog(context, existing: b),
-                              child: const Text('Edit'),
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -352,41 +792,92 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildCalendar(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.calendarEvents
+        : catalog.calendarEvents.where((e) {
+            final hay = [
+              e['title'],
+              e['eventType'],
+              e['startDate'],
+              e['endDate'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
           title: 'Academic Calendar',
-          subtitle: 'Maintain semester dates, examination periods, and university holidays.',
+          subtitle:
+              'Maintain semester dates, examination periods, and university holidays.',
           ctaLabel: '+ Add Event',
           onCta: () => _openAddCalendarDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search calendar events by title, type, or date...'),
         adminSurfaceCard(
-          child: catalog.calendarEvents.isEmpty
-              ? const Text('No academic calendar events yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Event')),
-                      DataColumn(label: Text('Type')),
-                      DataColumn(label: Text('Start Date')),
-                      DataColumn(label: Text('End Date')),
-                      DataColumn(label: Text('Status')),
-                    ],
-                    rows: catalog.calendarEvents.map((e) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((e['title'] as String?) ?? '-')),
-                          DataCell(Text((e['eventType'] as String?) ?? '-')),
-                          DataCell(Text((e['startDate'] as String?) ?? '-')),
-                          DataCell(Text((e['endDate'] as String?) ?? '-')),
-                          DataCell(adminStatusBadge((e['status'] as String?) ?? 'draft')),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No academic calendar events found.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Event')),
+                    DataColumn(label: Text('Type')),
+                    DataColumn(label: Text('Start Date')),
+                    DataColumn(label: Text('End Date')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((e) {
+                    final id = e['id'] as String;
+                    final title = (e['title'] as String?) ?? '-';
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            title,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(Text((e['eventType'] as String?) ?? '-')),
+                        DataCell(Text((e['startDate'] as String?) ?? '-')),
+                        DataCell(Text((e['endDate'] as String?) ?? '-')),
+                        DataCell(
+                          adminStatusBadge((e['status'] as String?) ?? 'draft'),
+                        ),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () => _openAddCalendarDialog(
+                                  context,
+                                  existing: e,
+                                ),
+                                child: const Text('Edit'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                onPressed: () => _confirmDeleteRecord(
+                                  context: context,
+                                  entityType: 'calendarEvent',
+                                  recordId: id,
+                                  displayLabel: title,
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -394,6 +885,21 @@ class AdminPortalSectionView extends StatelessWidget {
   }
 
   Widget _buildResults(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? catalog.academicResults
+        : catalog.academicResults.where((r) {
+            final uid = r['studentUid'] as String?;
+            final hay = [
+              _studentPrimaryLabel(uid),
+              _studentMatricLabel(uid),
+              r['courseCode'],
+              r['courseName'],
+              r['semesterId'],
+              r['grade'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(_query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -404,99 +910,75 @@ class AdminPortalSectionView extends StatelessWidget {
           onCta: () => _openAddResultDialog(context),
         ),
         const SizedBox(height: 20),
+        _searchBar('Search results by student name, matric no, or course...'),
         adminSurfaceCard(
-          child: catalog.academicResults.isEmpty
-              ? const Text('No academic results recorded yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Student UID')),
-                      DataColumn(label: Text('Course')),
-                      DataColumn(label: Text('Semester')),
-                      DataColumn(label: Text('Grade')),
-                      DataColumn(label: Text('GPA')),
-                      DataColumn(label: Text('Status')),
-                    ],
-                    rows: catalog.academicResults.map((r) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((r['studentUid'] as String?) ?? '-')),
-                          DataCell(Text((r['courseName'] as String?) ?? (r['courseId'] as String?) ?? '-')),
-                          DataCell(Text((r['semesterId'] as String?) ?? '-')),
-                          DataCell(Text((r['grade'] as String?) ?? '-')),
-                          DataCell(Text('${r['gradePoint'] ?? '-'}')),
-                          DataCell(adminStatusBadge((r['status'] as String?) ?? 'draft')),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTickets(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Support & System Management',
-          style: TextStyle(
-            color: AppColors.ink,
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Review and resolve student and staff technical support tickets.',
-          style: TextStyle(color: AppColors.slate, fontSize: 14),
-        ),
-        const SizedBox(height: 20),
-        adminSurfaceCard(
-          child: catalog.supportTickets.isEmpty
-              ? const Text('No support tickets submitted yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Ticket ID')),
-                      DataColumn(label: Text('Subject')),
-                      DataColumn(label: Text('Requester')),
-                      DataColumn(label: Text('Category')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Action')),
-                    ],
-                    rows: catalog.supportTickets.map((t) {
-                      final status = (t['status'] as String?) ?? 'open';
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((t['ticketCode'] as String?) ?? t['id'] as String)),
-                          DataCell(Text((t['subject'] as String?) ?? '-')),
-                          DataCell(Text((t['requesterName'] as String?) ?? '-')),
-                          DataCell(Text((t['category'] as String?) ?? '-')),
-                          DataCell(adminStatusBadge(status)),
-                          DataCell(
-                            TextButton(
-                              onPressed: status == 'resolved'
-                                  ? null
-                                  : () async {
-                                      await repository.updateSupportTicket({
-                                        'ticketId': t['id'] as String,
-                                        'status': 'resolved',
-                                        'resolutionNote': 'Resolved by Super Admin.',
-                                      });
-                                      await onRefresh();
-                                    },
-                              child: const Text('Mark Resolved'),
-                            ),
+          padding: EdgeInsets.zero,
+          child: filtered.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No academic results found.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Student')),
+                    DataColumn(label: Text('Course')),
+                    DataColumn(label: Text('Semester')),
+                    DataColumn(label: Text('Grade')),
+                    DataColumn(label: Text('GPA')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filtered.map((r) {
+                    final id = r['id'] as String;
+                    final courseLabel =
+                        (r['courseCode'] as String?) != null &&
+                            (r['courseName'] as String?) != null
+                        ? '${r['courseCode']} · ${r['courseName']}'
+                        : (r['courseName'] as String?) ??
+                              _courseReadableLabel(r['courseId'] as String?);
+                    return DataRow(
+                      cells: [
+                        DataCell(_studentCell(r['studentUid'] as String?)),
+                        DataCell(Text(courseLabel)),
+                        DataCell(Text((r['semesterId'] as String?) ?? '-')),
+                        DataCell(
+                          Text(
+                            (r['grade'] as String?) ?? '-',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                        DataCell(Text('${r['gradePoint'] ?? '-'}')),
+                        DataCell(
+                          adminStatusBadge((r['status'] as String?) ?? 'draft'),
+                        ),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    _openAddResultDialog(context, existing: r),
+                                child: const Text('Edit'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                onPressed: () => _confirmDeleteRecord(
+                                  context: context,
+                                  entityType: 'academicResult',
+                                  recordId: id,
+                                  displayLabel:
+                                      '${_studentPrimaryLabel(r['studentUid'] as String?)} · $courseLabel',
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -582,18 +1064,28 @@ class AdminPortalSectionView extends StatelessWidget {
     deptCtrl.dispose();
   }
 
-  Future<void> _openAddCourseDialog(BuildContext context) async {
-    final codeCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final creditsCtrl = TextEditingController(text: '3');
+  Future<void> _openAddCourseDialog(
+    BuildContext context, {
+    Map<String, dynamic>? existing,
+  }) async {
+    final isEdit = existing != null;
+    final codeCtrl = TextEditingController(
+      text: (existing?['courseCode'] as String?) ?? '',
+    );
+    final nameCtrl = TextEditingController(
+      text: (existing?['courseName'] as String?) ?? '',
+    );
+    final creditsCtrl = TextEditingController(
+      text: '${existing?['creditHours'] ?? 3}',
+    );
     final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => AdminFormModal(
-        title: 'Add Course',
+        title: isEdit ? 'Edit Course' : 'Add Course',
         subtitle:
-            'Register a new Diploma in Information Technology course into the catalogue.',
+            'Register or update a Diploma in Information Technology course.',
         icon: Icons.menu_book_outlined,
-        primaryLabel: 'Save Course',
+        primaryLabel: isEdit ? 'Save Changes' : 'Save Course',
         onSubmit: () => Navigator.pop(ctx, true),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -634,6 +1126,7 @@ class AdminPortalSectionView extends StatelessWidget {
     );
     if (ok == true) {
       await repository.upsertCourse({
+        if (existing?['id'] != null) 'courseId': existing!['id'],
         'courseCode': codeCtrl.text.trim(),
         'courseName': nameCtrl.text.trim(),
         'creditHours': int.tryParse(creditsCtrl.text.trim()) ?? 3,
@@ -697,7 +1190,7 @@ class AdminPortalSectionView extends StatelessWidget {
                         (o) => DropdownMenuItem(
                           value: o['id'] as String,
                           child: Text(
-                            o['id'] as String,
+                            _offeringReadableLabel(o['id'] as String),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -722,29 +1215,62 @@ class AdminPortalSectionView extends StatelessWidget {
     }
   }
 
-  Future<void> _openAddOfferingDialog(BuildContext context) async {
+  Future<void> _openAddOfferingDialog(
+    BuildContext context, {
+    Map<String, dynamic>? existing,
+  }) async {
     if (catalog.courses.isEmpty ||
         catalog.semesters.isEmpty ||
         lecturers.isEmpty) {
       return;
     }
-    var courseId = catalog.courses.first['id'] as String;
-    var semesterId = catalog.semesters.first['id'] as String;
-    var lecturerUid = lecturers.first.uid;
-    var day = 'Tuesday';
-    final groupCtrl = TextEditingController(text: 'G01');
-    final startCtrl = TextEditingController(text: '09:00');
-    final endCtrl = TextEditingController(text: '11:00');
-    final venueCtrl = TextEditingController(text: 'Makmal Komputer 2');
+    final isEdit = existing != null;
+    final firstSlot =
+        existing?['schedule'] is List && (existing!['schedule'] as List).isNotEmpty
+        ? Map<String, dynamic>.from((existing['schedule'] as List).first as Map)
+        : <String, dynamic>{};
+
+    final validCourseIds = catalog.courses.map((c) => c['id'] as String).toSet();
+    final validSemIds = catalog.semesters.map((s) => s['id'] as String).toSet();
+    final validLecUids = lecturers.map((l) => l.uid).toSet();
+    const validDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+    var courseId = validCourseIds.contains(existing?['courseId'])
+        ? existing!['courseId'] as String
+        : catalog.courses.first['id'] as String;
+    var semesterId = validSemIds.contains(existing?['semesterId'])
+        ? existing!['semesterId'] as String
+        : catalog.semesters.first['id'] as String;
+    var lecturerUid = validLecUids.contains(existing?['lecturerUid'])
+        ? existing!['lecturerUid'] as String
+        : lecturers.first.uid;
+    var day = validDays.contains(firstSlot['scheduleDay'])
+        ? firstSlot['scheduleDay'] as String
+        : 'Tuesday';
+    final groupCtrl = TextEditingController(
+      text: (existing?['groupId'] as String?) ?? 'G01',
+    );
+    final startCtrl = TextEditingController(
+      text: (firstSlot['startTime'] as String?) ?? '09:00',
+    );
+    final endCtrl = TextEditingController(
+      text: (firstSlot['endTime'] as String?) ?? '11:00',
+    );
+    final venueCtrl = TextEditingController(
+      text:
+          (firstSlot['venue'] as String?) ??
+          (existing?['venue'] as String?) ??
+          'Makmal Komputer 2',
+    );
     final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AdminFormModal(
-          title: 'Add Class Slot',
+          title: isEdit ? 'Edit Class Slot' : 'Add Class Slot',
           subtitle:
               'Schedule a recurring weekly lecture or lab slot for a course offering.',
           icon: Icons.calendar_today_outlined,
-          primaryLabel: 'Save Class Slot',
+          primaryLabel: isEdit ? 'Save Changes' : 'Save Class Slot',
           maxWidth: 640,
           onSubmit: () => Navigator.pop(ctx, true),
           child: Column(
@@ -885,7 +1411,8 @@ class AdminPortalSectionView extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      await repository.upsertCourseOffering({
+      final response = await repository.upsertCourseOffering({
+        if (existing?['id'] != null) 'offeringId': existing!['id'],
         'courseId': courseId,
         'semesterId': semesterId,
         'lecturerUid': lecturerUid,
@@ -900,6 +1427,16 @@ class AdminPortalSectionView extends StatelessWidget {
         ],
       });
       await onRefresh();
+      final conflicts = response['conflicts'];
+      if (conflicts is List && conflicts.isNotEmpty && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Saved slot with ${conflicts.length} detected venue or lecturer time overlap(s). Please review schedule.',
+            ),
+          ),
+        );
+      }
     }
     groupCtrl.dispose();
     startCtrl.dispose();
@@ -1294,20 +1831,33 @@ class AdminPortalSectionView extends StatelessWidget {
     externalNameCtrl.dispose();
   }
 
-  Future<void> _openAddCalendarDialog(BuildContext context) async {
-    final titleCtrl = TextEditingController();
-    final startCtrl = TextEditingController(text: '2027-01-04');
-    final endCtrl = TextEditingController(text: '2027-01-15');
-    var eventType = 'examination';
+  Future<void> _openAddCalendarDialog(
+    BuildContext context, {
+    Map<String, dynamic>? existing,
+  }) async {
+    final isEdit = existing != null;
+    final titleCtrl = TextEditingController(
+      text: (existing?['title'] as String?) ?? '',
+    );
+    final startCtrl = TextEditingController(
+      text: (existing?['startDate'] as String?) ?? '2027-01-04',
+    );
+    final endCtrl = TextEditingController(
+      text: (existing?['endDate'] as String?) ?? '2027-01-15',
+    );
+    const validTypes = ['examination', 'break', 'public_holiday', 'registration'];
+    var eventType = validTypes.contains(existing?['eventType'])
+        ? existing!['eventType'] as String
+        : 'examination';
     final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AdminFormModal(
-          title: 'Add Academic Event',
+          title: isEdit ? 'Edit Academic Event' : 'Add Academic Event',
           subtitle:
-              'Add an examination window, semester break, or holiday to the academic calendar.',
+              'Add or update an examination window, semester break, or holiday.',
           icon: Icons.event_note_outlined,
-          primaryLabel: 'Save Event',
+          primaryLabel: isEdit ? 'Save Changes' : 'Save Event',
           onSubmit: () => Navigator.pop(ctx, true),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1376,6 +1926,7 @@ class AdminPortalSectionView extends StatelessWidget {
     );
     if (ok == true) {
       await repository.upsertCalendarEvent({
+        if (existing?['id'] != null) 'eventId': existing!['id'],
         'title': titleCtrl.text.trim(),
         'eventType': eventType,
         'startDate': startCtrl.text.trim(),
@@ -1390,26 +1941,46 @@ class AdminPortalSectionView extends StatelessWidget {
     endCtrl.dispose();
   }
 
-  Future<void> _openAddResultDialog(BuildContext context) async {
+  Future<void> _openAddResultDialog(
+    BuildContext context, {
+    Map<String, dynamic>? existing,
+  }) async {
     if (students.isEmpty ||
         catalog.courses.isEmpty ||
         catalog.semesters.isEmpty) {
       return;
     }
-    var studentUid = students.first.uid;
-    var courseId = catalog.courses.first['id'] as String;
-    var semesterId = catalog.semesters.first['id'] as String;
-    final gradeCtrl = TextEditingController(text: 'A');
-    final gpaCtrl = TextEditingController(text: '4.00');
+    final isEdit = existing != null;
+    final validStu = students.map((s) => s.uid).toSet();
+    final validCourse = catalog.courses.map((c) => c['id'] as String).toSet();
+    final validSem = catalog.semesters.map((s) => s['id'] as String).toSet();
+
+    var studentUid = validStu.contains(existing?['studentUid'])
+        ? existing!['studentUid'] as String
+        : students.first.uid;
+    var courseId = validCourse.contains(existing?['courseId'])
+        ? existing!['courseId'] as String
+        : catalog.courses.first['id'] as String;
+    var semesterId = validSem.contains(existing?['semesterId'])
+        ? existing!['semesterId'] as String
+        : catalog.semesters.first['id'] as String;
+    final gradeCtrl = TextEditingController(
+      text: (existing?['grade'] as String?) ?? 'A',
+    );
+    final gpaCtrl = TextEditingController(
+      text: existing?['gradePoint'] != null
+          ? '${existing!['gradePoint']}'
+          : '4.00',
+    );
     final ok = await showAdminFormModal<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AdminFormModal(
-          title: 'Record Academic Result',
+          title: isEdit ? 'Edit Academic Result' : 'Record Academic Result',
           subtitle:
-              'Publish an official course grade and grade point for a student.',
+              'Publish or update an official course grade and grade point for a student.',
           icon: Icons.bar_chart_outlined,
-          primaryLabel: 'Publish Result',
+          primaryLabel: isEdit ? 'Save Changes' : 'Publish Result',
           onSubmit: () => Navigator.pop(ctx, true),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

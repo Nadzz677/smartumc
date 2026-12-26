@@ -149,11 +149,12 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
   }) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
+        final isDark = AppColors.isDark(sheetContext);
         return SafeArea(
           top: false,
           child: Padding(
@@ -169,8 +170,12 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                       height: 44,
                       decoration: BoxDecoration(
                         color: success
-                            ? const Color(0xFFECFDF5)
-                            : const Color(0xFFFEF2F2),
+                            ? (isDark
+                                  ? const Color(0xFF123328)
+                                  : const Color(0xFFECFDF5))
+                            : (isDark
+                                  ? const Color(0xFF3A1A1E)
+                                  : const Color(0xFFFEF2F2)),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
@@ -178,8 +183,12 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                             ? Icons.check_circle_outline
                             : Icons.error_outline,
                         color: success
-                            ? const Color(0xFF15803D)
-                            : const Color(0xFFDC2626),
+                            ? (isDark
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFF15803D))
+                            : (isDark
+                                  ? const Color(0xFFF87171)
+                                  : const Color(0xFFDC2626)),
                         size: 24,
                       ),
                     ),
@@ -187,10 +196,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
+                          color: AppColors.inkOf(sheetContext),
                         ),
                       ),
                     ),
@@ -199,9 +208,9 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 const SizedBox(height: 12),
                 Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.slate,
+                    color: AppColors.bodyOf(sheetContext),
                     height: 1.4,
                   ),
                 ),
@@ -209,10 +218,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                   const SizedBox(height: 8),
                   Text(
                     detail,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.muted,
+                      color: AppColors.mutedOf(sheetContext),
                     ),
                   ),
                 ],
@@ -222,6 +231,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                   onPressed: () => Navigator.pop(sheetContext),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.brandCyan,
+                    foregroundColor: AppColors.white,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -239,9 +249,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Scaffold(
       key: const ValueKey('student-screen-qr-scanner'),
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.backgroundOf(context),
       body: SafeArea(
         bottom: false,
         child: Center(
@@ -252,22 +263,27 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'QR Scanner',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: AppColors.inkOf(context),
                     ),
                   ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.surfaceOf(context),
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: const [
+                        border: isDark
+                            ? Border.all(color: AppColors.borderOf(context))
+                            : null,
+                        boxShadow: isDark
+                            ? null
+                            : const [
                           BoxShadow(
                             color: Color(0x40000000),
                             blurRadius: 2,
@@ -316,13 +332,13 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Align QR code within frame',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
+                      color: AppColors.inkOf(context),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -392,20 +408,22 @@ class _LiveCameraScannerState extends State<_LiveCameraScanner> {
               }
             }
           },
-          placeholderBuilder: (context) => const ColoredBox(
-            color: Color(0xFFF1F5F9),
+          placeholderBuilder: (context) => ColoredBox(
+            color: AppColors.surfaceOf(context),
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: AppColors.brandCyan),
-                  SizedBox(height: 12),
+                  CircularProgressIndicator(
+                    color: AppColors.accentOf(context),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     'Starting camera...',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.slate,
+                      color: AppColors.mutedOf(context),
                     ),
                   ),
                 ],
@@ -451,17 +469,17 @@ class _CameraErrorFallback extends StatelessWidget {
     final permissionDenied =
         error.errorCode == MobileScannerErrorCode.permissionDenied;
     return ColoredBox(
-      color: const Color(0xFFF1F5F9),
+      color: AppColors.surfaceOf(context),
       child: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.videocam_off_outlined,
                 size: 40,
-                color: AppColors.brandCyan,
+                color: AppColors.accentOf(context),
               ),
               const SizedBox(height: 12),
               Text(
@@ -469,10 +487,10 @@ class _CameraErrorFallback extends StatelessWidget {
                     ? 'Camera permission is required'
                     : 'Camera unavailable',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
+                  color: AppColors.inkOf(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -481,9 +499,9 @@ class _CameraErrorFallback extends StatelessWidget {
                     ? 'Allow camera access to scan your lecturer\'s attendance QR code.'
                     : 'Check that a camera is available and try again.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.slate,
+                  color: AppColors.mutedOf(context),
                   height: 1.4,
                 ),
               ),
@@ -547,7 +565,7 @@ class _ScannerFrameOverlay extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.ink,
+        color: AppColors.brandCyan,
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -562,26 +580,27 @@ class _LocationPermissionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final (label, background, foreground) = switch (state) {
       LocationAccessState.ready => (
         'Location access ready',
-        const Color(0xFFECFDF5),
-        const Color(0xFF15803D),
+        isDark ? const Color(0xFF123328) : const Color(0xFFECFDF5),
+        isDark ? const Color(0xFF34D399) : const Color(0xFF15803D),
       ),
       LocationAccessState.deniedForever => (
         'Location denied · scan still allowed',
-        const Color(0xFFFFFBEB),
-        const Color(0xFFB45309),
+        isDark ? const Color(0xFF362813) : const Color(0xFFFFFBEB),
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
       ),
       LocationAccessState.serviceDisabled => (
         'Location off · tap to check',
-        const Color(0xFFFFFBEB),
-        const Color(0xFFB45309),
+        isDark ? const Color(0xFF362813) : const Color(0xFFFFFBEB),
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
       ),
       LocationAccessState.unknown || LocationAccessState.denied => (
         'Location permission required',
-        const Color(0xFFEFF6FF),
-        AppColors.brandCyan,
+        isDark ? const Color(0xFF172B44) : const Color(0xFFEFF6FF),
+        AppColors.accentOf(context),
       ),
     };
 

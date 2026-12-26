@@ -13,6 +13,7 @@ import {
   validateCalendarEventInput,
   validateCourseInput,
   validateCourseOfferingInput,
+  validateDeletePortalRecordInput,
   validateSupportTicketInput,
   validateUpdateSupportTicketInput,
 } from './domain';
@@ -93,6 +94,10 @@ export const upsertCourseOffering = onCall(async (request) => {
 
     const course = courseDoc.data()!;
     const semester = semesterDoc.data()!;
+    const lecturerName =
+      typeof lecturerDoc.data()?.displayName === 'string'
+        ? (lecturerDoc.data()!.displayName as string)
+        : null;
 
     const existingOfferings = semesterOfferingsSnap.docs.map((doc) => ({
       offeringId: doc.id,
@@ -119,6 +124,7 @@ export const upsertCourseOffering = onCall(async (request) => {
       endTime: slot.endTime,
       venue: slot.venue,
       lecturerUid: input.lecturerUid,
+      lecturerName,
       slotStatus: slot.slotStatus,
       attendanceStatus: null,
       notes: 'Synthetic timetable entry managed by Super Admin.',
@@ -131,10 +137,13 @@ export const upsertCourseOffering = onCall(async (request) => {
     await ref.set(
       {
         courseId: input.courseId,
+        courseCode: course.courseCode ?? null,
+        courseName: course.courseName ?? input.courseId,
         semesterId: input.semesterId,
         academicSession: semester.academicSession ?? '2026/2027',
         semesterNumber: semester.semesterNumber ?? 1,
         lecturerUid: input.lecturerUid,
+        lecturerName,
         groupId: input.groupId,
         schedule: scheduleEntries,
         venue: scheduleEntries[0].venue,
@@ -420,6 +429,60 @@ export const upsertAcademicResult = onCall(async (request) => {
       summary: `Recorded grade ${input.grade} (${input.status}) for ${resultId}`,
     });
     return { resultId, status: input.status, created: !existing.exists };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const deletePortalRecord = onCall(async (request) => {
+  try {
+    const caller = await requireActiveIdentity(request, ADMIN_ROLES);
+    const { entityType, collectionName, recordId } = validateDeletePortalRecordInput(request.data);
+    const ref = firestore.collection(collectionName).doc(recordId);
+    const existing = await ref.get();
+    if (!existing.exists) {
+      throw new HttpsError('not-found', `${entityType} record was not found.`);
+    }
+
+    if (entityType === 'course') {
+      const [offeringsSnap, enrollmentsSnap] = await Promise.all([
+        firestore.collection('courseOfferings').where('courseId', '==', recordId).limit(1).get(),
+        firestore.collection('enrollments').where('courseId', '==', recordId).limit(1).get(),
+      ]);
+      if (!offeringsSnap.empty || !enrollmentsSnap.empty) {
+        throw new HttpsError(
+          'failed-precondition',
+          'Remove scheduled class slots and enrollments for this course before deleting it.',
+        );
+      }
+    } else if (entityType === 'courseOffering') {
+      const activeEnrollments = await firestore
+        .collection('enrollments')
+        .where('courseOfferingId', '==', recordId)
+        .where('status', '==', 'enrolled')
+        .limit(1)
+        .get();
+      if (!activeEnrollments.empty) {
+        throw new HttpsError(
+          'failed-precondition',
+          'Drop active student enrollments for this class slot before deleting it.',
+        );
+      }
+    }
+
+    await ref.delete();
+    if (entityType === 'bulletin') {
+      await firestore.collection('bulletinAttachments').doc(recordId).delete().catch(() => {});
+    }
+
+    await recordAuditLog(caller, {
+      action: `delete_${entityType}`,
+      targetType: entityType,
+      targetId: recordId,
+      summary: `Deleted ${entityType} (${recordId})`,
+    });
+
+    return { entityType, recordId, deleted: true };
   } catch (error) {
     return rethrow(error);
   }

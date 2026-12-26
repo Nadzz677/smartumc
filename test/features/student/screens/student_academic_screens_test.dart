@@ -153,7 +153,7 @@ void main() {
     expect(find.text('Unverified attendance'), findsOneWidget);
     expect(find.text('No recorded scan'), findsOneWidget);
     expect(find.text('All subjects'), findsOneWidget);
-    expect(find.text('All weeks'), findsOneWidget);
+    expect(find.text('All statuses'), findsOneWidget);
     expect(find.text('Attendance history unavailable'), findsOneWidget);
     expect(
       find.textContaining('A missing scan does not automatically mark you absent.'),

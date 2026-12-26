@@ -364,7 +364,9 @@ class _TimetableCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'Lecturer details unavailable',
+                  entry.lecturerName?.trim().isNotEmpty == true
+                      ? entry.lecturerName!
+                      : 'Assigned Lecturer',
                   style: TextStyle(color: muted, fontSize: 13),
                 ),
               ),
@@ -1057,6 +1059,8 @@ class AttendanceHistoryScreen extends StatefulWidget {
 
 class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   Future<StudentAttendanceHistoryResult>? _future;
+  String _selectedCourseFilter = 'all';
+  String _selectedStatusFilter = 'all';
 
   @override
   void initState() {
@@ -1101,9 +1105,46 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     required bool loading,
     required String? error,
   }) {
+    final isDark = AppColors.isDark(context);
     final verifiedText = data != null ? '${data.summary.verifiedCount}' : '-';
-    final unverifiedText = data != null ? '${data.summary.unverifiedCount}' : '-';
+    final unverifiedText =
+        data != null ? '${data.summary.unverifiedCount}' : '-';
     final missingText = data != null ? '${data.summary.missingCount}' : '-';
+
+    final allRecords = data?.records ?? const <StudentAttendanceHistoryRecord>[];
+    final distinctCourses = <String, String>{};
+    for (final rec in allRecords) {
+      final key = rec.courseCode?.isNotEmpty == true
+          ? rec.courseCode!
+          : rec.courseName;
+      final label = rec.courseCode != null
+          ? '${rec.courseCode} · ${rec.courseName}'
+          : rec.courseName;
+      distinctCourses[key] = label;
+    }
+    final activeCourseKey = distinctCourses.containsKey(_selectedCourseFilter)
+        ? _selectedCourseFilter
+        : 'all';
+
+    final filteredRecords = allRecords.where((rec) {
+      if (activeCourseKey != 'all') {
+        final key = rec.courseCode?.isNotEmpty == true
+            ? rec.courseCode!
+            : rec.courseName;
+        if (key != activeCourseKey) return false;
+      }
+      if (_selectedStatusFilter == 'green' && rec.displayIndicator != 'green') {
+        return false;
+      }
+      if (_selectedStatusFilter == 'yellow' &&
+          rec.displayIndicator != 'yellow') {
+        return false;
+      }
+      if (_selectedStatusFilter == 'red' && rec.displayIndicator != 'red') {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return StudentPageScaffold(
       title: 'Attendance History',
@@ -1118,9 +1159,15 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                   child: _IndicatorSummaryCard(
                     label: 'Verified attendance',
                     count: verifiedText,
-                    background: const Color(0xFFF0FDF4),
-                    border: const Color(0xFFBBF7D0),
-                    foreground: const Color(0xFF166534),
+                    background: isDark
+                        ? const Color(0xFF123328)
+                        : const Color(0xFFF0FDF4),
+                    border: isDark
+                        ? const Color(0xFF1E523F)
+                        : const Color(0xFFBBF7D0),
+                    foreground: isDark
+                        ? const Color(0xFF34D399)
+                        : const Color(0xFF166534),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1128,9 +1175,15 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                   child: _IndicatorSummaryCard(
                     label: 'Unverified attendance',
                     count: unverifiedText,
-                    background: const Color(0xFFFEFCE8),
-                    border: const Color(0xFFFDE68A),
-                    foreground: const Color(0xFF854D0E),
+                    background: isDark
+                        ? const Color(0xFF362813)
+                        : const Color(0xFFFEFCE8),
+                    border: isDark
+                        ? const Color(0xFF63481E)
+                        : const Color(0xFFFDE68A),
+                    foreground: isDark
+                        ? const Color(0xFFFBBF24)
+                        : const Color(0xFF854D0E),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1138,19 +1191,68 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                   child: _IndicatorSummaryCard(
                     label: 'No recorded scan',
                     count: missingText,
-                    background: const Color(0xFFFEF2F2),
-                    border: const Color(0xFFFECACA),
-                    foreground: const Color(0xFF991B1B),
+                    background: isDark
+                        ? const Color(0xFF3A1A1E)
+                        : const Color(0xFFFEF2F2),
+                    border: isDark
+                        ? const Color(0xFF692B32)
+                        : const Color(0xFFFECACA),
+                    foreground: isDark
+                        ? const Color(0xFFF87171)
+                        : const Color(0xFF991B1B),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            const Row(
+            Row(
               children: [
-                Expanded(child: _DropdownPill(label: 'All subjects')),
-                SizedBox(width: 12),
-                Expanded(child: _DropdownPill(label: 'All weeks')),
+                Expanded(
+                  child: _FilterDropdownPill<String>(
+                    key: const ValueKey('attendance-subject-filter'),
+                    value: activeCourseKey,
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'all',
+                        child: Text(
+                          'All subjects',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      for (final entry in distinctCourses.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(
+                            entry.value,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _selectedCourseFilter = v ?? 'all'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _FilterDropdownPill<String>(
+                    key: const ValueKey('attendance-status-filter'),
+                    value: _selectedStatusFilter,
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Text('All statuses'),
+                      ),
+                      DropdownMenuItem(value: 'green', child: Text('Verified')),
+                      DropdownMenuItem(
+                        value: 'yellow',
+                        child: Text('Unverified'),
+                      ),
+                      DropdownMenuItem(value: 'red', child: Text('No Scan')),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _selectedStatusFilter = v ?? 'all'),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1199,7 +1301,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                         height: 1.45,
                       ),
                     ),
-                  ] else if (data.records.isEmpty) ...[
+                  ] else if (allRecords.isEmpty) ...[
                     Text(
                       'No attendance records yet',
                       style: TextStyle(
@@ -1217,10 +1319,32 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                         height: 1.45,
                       ),
                     ),
+                  ] else if (filteredRecords.isEmpty) ...[
+                    Text(
+                      'No matching attendance records',
+                      style: TextStyle(
+                        color: AppColors.inkOf(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Try changing the subject or status filter above.',
+                      style: TextStyle(
+                        color: AppColors.mutedOf(context),
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    ),
                   ] else
-                    for (var i = 0; i < data.records.length; i++) ...[
-                      if (i > 0) Divider(height: 20, color: AppColors.dividerOf(context)),
-                      _AttendanceHistoryRow(record: data.records[i]),
+                    for (var i = 0; i < filteredRecords.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 20,
+                          color: AppColors.dividerOf(context),
+                        ),
+                      _AttendanceHistoryRow(record: filteredRecords[i]),
                     ],
                 ],
               ),
@@ -1248,11 +1372,28 @@ class _AttendanceHistoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final (badgeBg, badgeFg, badgeLabel) = switch (record.displayIndicator) {
-      'green' => (const Color(0xFFECFDF5), const Color(0xFF15803D), 'Verified'),
-      'yellow' => (const Color(0xFFFFFBEB), const Color(0xFFB45309), 'Unverified'),
-      'red' => (const Color(0xFFFEF2F2), const Color(0xFFB91C1C), 'No Scan'),
-      _ => (const Color(0xFFF1F5F9), const Color(0xFF475569), record.submissionStatus),
+      'green' => (
+        isDark ? const Color(0xFF123328) : const Color(0xFFECFDF5),
+        isDark ? const Color(0xFF34D399) : const Color(0xFF15803D),
+        'Verified',
+      ),
+      'yellow' => (
+        isDark ? const Color(0xFF362813) : const Color(0xFFFFFBEB),
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+        'Unverified',
+      ),
+      'red' => (
+        isDark ? const Color(0xFF3A1A1E) : const Color(0xFFFEF2F2),
+        isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
+        'No Scan',
+      ),
+      _ => (
+        AppColors.paleSurfaceOf(context),
+        AppColors.mutedOf(context),
+        record.submissionStatus,
+      ),
     };
 
     return Row(
@@ -1350,6 +1491,52 @@ class _IndicatorSummaryCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FilterDropdownPill<T> extends StatelessWidget {
+  const _FilterDropdownPill({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    super.key,
+  });
+
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          isExpanded: true,
+          dropdownColor: AppColors.surfaceOf(context),
+          borderRadius: BorderRadius.circular(14),
+          icon: Icon(
+            Icons.keyboard_arrow_down,
+            size: 18,
+            color: AppColors.accentOf(context),
+          ),
+          style: TextStyle(
+            color: AppColors.inkOf(context),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+          items: items,
+          onChanged: onChanged,
+        ),
       ),
     );
   }

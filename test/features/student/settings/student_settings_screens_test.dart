@@ -102,7 +102,6 @@ void main() {
       child: NotificationsScreen(controller: controller),
     );
 
-    expect(controller.academicAnnouncements, isTrue);
     expect(controller.classScheduleChanges, isTrue);
     expect(controller.universityBulletins, isTrue);
     expect(controller.clubBulletins, isTrue);
@@ -110,8 +109,11 @@ void main() {
       find.byKey(const ValueKey('notifications-reset-defaults')),
       findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey('notif-toggle-announcements')),
+      findsNothing,
+    );
 
-    await tester.tap(find.byKey(const ValueKey('notif-toggle-announcements')));
     await tester.tap(find.byKey(const ValueKey('notif-toggle-schedule')));
     await tester.tap(
       find.byKey(const ValueKey('notif-toggle-university-bulletins')),
@@ -119,7 +121,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('notif-toggle-club-bulletins')));
     await tester.pumpAndSettle();
 
-    expect(controller.academicAnnouncements, isFalse);
     expect(controller.classScheduleChanges, isFalse);
     expect(controller.universityBulletins, isFalse);
     expect(controller.clubBulletins, isFalse);

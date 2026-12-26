@@ -10,6 +10,7 @@ import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
 import 'attendance/attendance_location_service.dart';
 import 'attendance/attendance_repository.dart';
+import 'attendance/firebase_attendance_repository.dart';
 import 'attendance/qr_attendance_models.dart';
 import 'portal/student_portal_repository.dart';
 import 'screens/student_screens.dart';
@@ -52,6 +53,7 @@ class _StudentApplicationState extends State<StudentApplication> {
   final List<String> _routeStack = [StudentRoutes.home];
   StudentSettingsController? _ownedSettingsController;
   StudentPortalRepository? _ownedPortalRepository;
+  AttendanceRepository? _ownedAttendanceRepository;
 
   AcademicLoadState<List<TimetableEntry>>? _cachedTimetable;
   Future<AcademicLoadState<List<TimetableEntry>>>? _timetableFuture;
@@ -68,6 +70,13 @@ class _StudentApplicationState extends State<StudentApplication> {
     return _ownedPortalRepository ??= Firebase.apps.isNotEmpty
         ? FirebaseStudentPortalRepository()
         : const EmptyStudentPortalRepository();
+  }
+
+  AttendanceRepository? get _attendanceRepository {
+    final provided = widget.attendanceRepository;
+    if (provided != null) return provided;
+    if (!Firebase.apps.isNotEmpty) return null;
+    return _ownedAttendanceRepository ??= FirebaseAttendanceRepository();
   }
 
   @override
@@ -116,7 +125,7 @@ class _StudentApplicationState extends State<StudentApplication> {
   }
 
   Future<StudentAttendanceHistoryResult>? _refreshAttendanceHistory() {
-    final repo = widget.attendanceRepository;
+    final repo = _attendanceRepository;
     if (repo == null) return null;
     final future = repo.getStudentAttendanceHistory().then((result) {
       if (mounted) {
@@ -268,12 +277,12 @@ class _StudentApplicationState extends State<StudentApplication> {
         repository: _portalRepository,
       ),
       StudentRoutes.attendanceHistory => AttendanceHistoryScreen(
-        repository: widget.attendanceRepository,
+        repository: _attendanceRepository,
         initialHistory: _cachedAttendanceHistory,
         historyFuture: _attendanceHistoryFuture,
       ),
       StudentRoutes.qrScanner => QrScannerScreen(
-        attendanceRepository: widget.attendanceRepository,
+        attendanceRepository: _attendanceRepository,
         locationService: widget.locationService,
         cameraBuilder: widget.qrCameraBuilder,
       ),

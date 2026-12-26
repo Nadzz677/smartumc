@@ -329,11 +329,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Column(
                   children: [
                     _NotificationToggleRow(
-                      key: const ValueKey('notif-toggle-announcements'),
-                      title: 'Academic announcements',
-                      subtitle: 'University and course notices.',
-                      value: _controller.academicAnnouncements,
-                      onChanged: _controller.setAcademicAnnouncements,
+                      key: const ValueKey('notif-toggle-university-bulletins'),
+                      title: 'University bulletins',
+                      subtitle: 'Official university-wide news and memos.',
+                      value: _controller.universityBulletins,
+                      onChanged: _controller.setUniversityBulletins,
+                    ),
+                    Divider(height: 24, color: AppColors.dividerOf(context)),
+                    _NotificationToggleRow(
+                      key: const ValueKey('notif-toggle-club-bulletins'),
+                      title: 'Club bulletins',
+                      subtitle: 'Events, workshops, and news from student clubs.',
+                      value: _controller.clubBulletins,
+                      onChanged: _controller.setClubBulletins,
                     ),
                     Divider(height: 24, color: AppColors.dividerOf(context)),
                     _NotificationToggleRow(
@@ -342,22 +350,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       subtitle: 'Updates to class times and rooms.',
                       value: _controller.classScheduleChanges,
                       onChanged: _controller.setClassScheduleChanges,
-                    ),
-                    Divider(height: 24, color: AppColors.dividerOf(context)),
-                    _NotificationToggleRow(
-                      key: const ValueKey('notif-toggle-university-bulletins'),
-                      title: 'University bulletins',
-                      subtitle: 'New university-wide news and memos.',
-                      value: _controller.universityBulletins,
-                      onChanged: _controller.setUniversityBulletins,
-                    ),
-                    Divider(height: 24, color: AppColors.dividerOf(context)),
-                    _NotificationToggleRow(
-                      key: const ValueKey('notif-toggle-club-bulletins'),
-                      title: 'Club bulletins',
-                      subtitle: 'Updates and news from student clubs.',
-                      value: _controller.clubBulletins,
-                      onChanged: _controller.setClubBulletins,
                     ),
                   ],
                 ),

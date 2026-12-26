@@ -373,7 +373,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Notifications'));
       await tester.pumpAndSettle();
-      expect(find.text('Academic announcements'), findsOneWidget);
+      expect(find.text('University bulletins'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('student-back')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Sign Out'));

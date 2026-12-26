@@ -35,6 +35,43 @@ Widget adminSurfaceCard({
   );
 }
 
+/// Full-width styled DataTable with a subtle #F8FAFC header strip.
+Widget adminFullWidthTable({
+  required List<DataColumn> columns,
+  required List<DataRow> rows,
+}) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: DataTable(
+              headingRowColor: const WidgetStatePropertyAll(Color(0xFFF8FAFC)),
+              headingRowHeight: 46,
+              dataRowMinHeight: 54,
+              dataRowMaxHeight: 62,
+              horizontalMargin: 20,
+              columnSpacing: 26,
+              dividerThickness: 1,
+              headingTextStyle: const TextStyle(
+                color: Color(0xFF475569),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+              columns: columns,
+              rows: rows,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 Widget adminStatCard({
   required String label,
   required String value,
@@ -714,6 +751,56 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
     }
   }
 
+  Future<void> _resetStudentPassword() async {
+    final student = _detail?.student;
+    if (student == null) return;
+    final pwCtrl = TextEditingController();
+    final saved = await showAdminFormModal<bool>(
+      context: context,
+      builder: (ctx) => AdminFormModal(
+        title: 'Reset Student Password',
+        subtitle:
+            'Set a new Firebase Auth password for ${student.displayName} (${(student.matricNumber ?? '').toUpperCase()}).',
+        icon: Icons.lock_reset_outlined,
+        primaryLabel: 'Reset Password',
+        maxWidth: 500,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: AdminLabeledField(
+          label: 'New Password',
+          requiredField: true,
+          child: TextField(
+            controller: pwCtrl,
+            decoration: adminInputDecoration(
+              hintText: 'Minimum 6 characters',
+              helperText:
+                  'Share this temporary password directly with the student.',
+            ),
+          ),
+        ),
+      ),
+    );
+    if (saved == true && pwCtrl.text.trim().length >= 6) {
+      try {
+        await widget.repository.resetUserPassword(
+          targetUid: student.uid,
+          newPassword: pwCtrl.text,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Password reset for ${student.displayName}.'),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to reset password: $e')),
+        );
+      }
+    }
+    pwCtrl.dispose();
+  }
+
   Future<void> _editProfile() async {
     final student = _detail?.student;
     if (student == null) return;
@@ -839,40 +926,52 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(Icons.arrow_back, size: 18),
-              label: const Text('Back to Student Management'),
-            ),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _uploadAvatar,
-                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                  label: const Text('Upload Photo'),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton(
-                  onPressed: _toggleStatus,
-                  child: Text(
-                    student.status == 'active'
-                        ? 'Deactivate Account'
-                        : 'Activate Account',
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back, size: 18),
+                label: const Text('Back to Student Management'),
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _uploadAvatar,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                    label: const Text('Upload Photo'),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: _editProfile,
-                  style: adminPrimaryButtonStyle(),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Profile'),
-                ),
-              ],
-            ),
-          ],
+                  OutlinedButton.icon(
+                    key: const ValueKey('admin-reset-student-password'),
+                    onPressed: _resetStudentPassword,
+                    icon: const Icon(Icons.lock_reset_outlined, size: 16),
+                    label: const Text('Reset Password'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _toggleStatus,
+                    child: Text(
+                      student.status == 'active'
+                          ? 'Deactivate Account'
+                          : 'Activate Account',
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _editProfile,
+                    style: adminPrimaryButtonStyle(),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit Profile'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         adminSurfaceCard(

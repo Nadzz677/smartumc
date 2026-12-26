@@ -62,6 +62,7 @@ class LecturerRosterStudent {
     this.scanAt,
     this.displayIndicator,
     this.locationEvidence,
+    this.lecturerJudgementStatus,
   });
 
   final String studentUid;
@@ -71,9 +72,17 @@ class LecturerRosterStudent {
   final String? scanAt;
   final String? displayIndicator;
   final Map<String, dynamic>? locationEvidence;
+  final String? lecturerJudgementStatus;
+
+  bool get isAttended =>
+      attendanceSubmissionStatus == 'submitted' && displayIndicator != 'red';
 
   factory LecturerRosterStudent.fromMap(Map<String, dynamic> map) {
     final loc = map['locationEvidence'];
+    final judgement = map['lecturerJudgement'];
+    final judgementStatus = judgement is Map
+        ? judgement['status'] as String?
+        : null;
     return LecturerRosterStudent(
       studentUid: (map['studentUid'] as String?) ?? '',
       displayName: (map['displayName'] as String?) ?? 'Student',
@@ -83,6 +92,36 @@ class LecturerRosterStudent {
       scanAt: map['scanAt'] as String?,
       displayIndicator: map['displayIndicator'] as String?,
       locationEvidence: loc is Map ? Map<String, dynamic>.from(loc) : null,
+      lecturerJudgementStatus: judgementStatus,
+    );
+  }
+}
+
+class LecturerOfferingStudent {
+  const LecturerOfferingStudent({
+    required this.studentUid,
+    required this.displayName,
+    required this.matricNumber,
+    this.contactEmail,
+    this.programme,
+    this.status = 'active',
+  });
+
+  final String studentUid;
+  final String displayName;
+  final String matricNumber;
+  final String? contactEmail;
+  final String? programme;
+  final String status;
+
+  factory LecturerOfferingStudent.fromMap(Map<String, dynamic> map) {
+    return LecturerOfferingStudent(
+      studentUid: (map['studentUid'] as String?) ?? '',
+      displayName: (map['displayName'] as String?) ?? 'Student',
+      matricNumber: (map['matricNumber'] as String?) ?? '-',
+      contactEmail: map['contactEmail'] as String?,
+      programme: map['programme'] as String?,
+      status: (map['status'] as String?) ?? 'active',
     );
   }
 }

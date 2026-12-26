@@ -249,18 +249,36 @@ export const getLecturerSessionAttendance = onCall(async (request) => {
       ]);
       const record = recordSnapshot.data();
       const profile = profileSnapshot.data();
+      const recordSubmissionStatus =
+        typeof record?.submissionStatus === 'string'
+          ? record.submissionStatus
+          : record
+            ? 'submitted'
+            : session.status === 'closed'
+              ? 'not_submitted'
+              : 'pending';
       const displayIndicator = record
-        ? (record.displayIndicator as 'green' | 'yellow' | null)
-        : session.status === 'closed' ? 'red' : null;
+        ? ((record.displayIndicator as 'green' | 'yellow' | 'red' | null) ?? null)
+        : session.status === 'closed'
+          ? 'red'
+          : null;
       const indicatorContext = record
-        ? (session.attendanceMode === 'online' ? 'not_applicable_online' : displayIndicator === null ? 'location_outcome_unmapped' : 'submitted')
-        : session.status === 'closed' ? 'closed_without_submission' : 'awaiting_submission';
+        ? recordSubmissionStatus === 'not_submitted'
+          ? 'marked_absent_by_lecturer'
+          : session.attendanceMode === 'online'
+            ? 'not_applicable_online'
+            : displayIndicator === null
+              ? 'location_outcome_unmapped'
+              : 'submitted'
+        : session.status === 'closed'
+          ? 'closed_without_submission'
+          : 'awaiting_submission';
       return {
         studentUid,
         displayName: typeof profile?.displayName === 'string' ? profile.displayName : null,
         matricNumber: typeof profile?.matricNumber === 'string' ? profile.matricNumber : null,
         enrollmentEligible: enrollment.status === 'enrolled',
-        attendanceSubmissionStatus: record ? 'submitted' : session.status === 'closed' ? 'not_submitted' : 'pending',
+        attendanceSubmissionStatus: recordSubmissionStatus,
         scanAt: record?.scanAt?.toDate?.().toISOString() ?? null,
         locationEvidence: record?.locationEvidence ?? null,
         displayIndicator,
@@ -268,6 +286,7 @@ export const getLecturerSessionAttendance = onCall(async (request) => {
         lecturerJudgement: record?.lecturerJudgement ?? null,
       };
     }));
+    rows.sort((a, b) => (a.displayName ?? a.studentUid).localeCompare(b.displayName ?? b.studentUid));
     return { sessionId, status: session.status, attendanceMode: session.attendanceMode, students: rows };
   } catch (error) {
     return rethrow(error);
@@ -306,6 +325,199 @@ export const listLecturerAttendanceSessions = onCall(async (request) => {
       .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 
     return { sessions };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const getLecturerOfferingStudents = onCall(async (request) => {
+  try {
+    const lecturerUid = await requireActiveIdentity(request, 'lecturer');
+    const offeringId = requiredString(request.data?.courseOfferingId, 'courseOfferingId');
+    const offeringSnapshot = await firestore.collection('courseOfferings').doc(offeringId).get();
+    if (!offeringSnapshot.exists) throw new HttpsError('not-found', 'Course offering was not found.');
+    const offering = offeringSnapshot.data()!;
+    if (offering.lecturerUid !== lecturerUid) {
+      throw new HttpsError('permission-denied', 'The lecturer is not assigned to this course offering.');
+    }
+
+    const enrollmentsSnapshot = await firestore
+      .collection('enrollments')
+      .where('courseOfferingId', '==', offeringId)
+      .get();
+
+    const students = await Promise.all(
+      enrollmentsSnapshot.docs
+        .filter((doc) => {
+          const data = doc.data();
+          return (
+            data.status === 'enrolled' &&
+            data.semesterId === offering.semesterId &&
+            data.groupId === offering.groupId &&
+            typeof data.studentUid === 'string'
+          );
+        })
+        .map(async (enrollmentDoc) => {
+          const enrollment = enrollmentDoc.data();
+          const studentUid = enrollment.studentUid as string;
+          const profileSnap = await firestore.collection('users').doc(studentUid).get();
+          const profile = profileSnap.data();
+          return {
+            studentUid,
+            displayName: typeof profile?.displayName === 'string' ? profile.displayName : 'Student',
+            matricNumber: typeof profile?.matricNumber === 'string' ? profile.matricNumber : '-',
+            contactEmail: typeof profile?.contactEmail === 'string' ? profile.contactEmail : null,
+            programme: typeof profile?.programme === 'string' ? profile.programme : 'Diploma in Information Technology',
+            status: typeof profile?.status === 'string' ? profile.status : 'active',
+          };
+        }),
+    );
+
+    students.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    return { courseOfferingId: offeringId, students };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const setLecturerStudentAttendance = onCall(async (request) => {
+  try {
+    const lecturerUid = await requireActiveIdentity(request, 'lecturer');
+    const sessionId = requiredString(request.data?.sessionId, 'sessionId');
+    const studentUid = requiredString(request.data?.studentUid, 'studentUid');
+    const attended = request.data?.attended;
+    if (typeof attended !== 'boolean') {
+      throw new HttpsError('invalid-argument', 'attended must be a boolean.');
+    }
+    const rawNote = request.data?.note;
+    const note =
+      typeof rawNote === 'string' && rawNote.trim().length > 0
+        ? rawNote.trim().slice(0, 200)
+        : null;
+
+    const sessionRef = firestore.collection('attendanceSessions').doc(sessionId);
+    const result = await firestore.runTransaction(async (transaction) => {
+      const sessionSnap = await transaction.get(sessionRef);
+      if (!sessionSnap.exists) throw new HttpsError('not-found', 'Attendance session was not found.');
+      const session = sessionSnap.data()!;
+      if (session.lecturerUid !== lecturerUid) {
+        throw new HttpsError('permission-denied', 'This session belongs to another lecturer.');
+      }
+
+      const offeringId = requiredString(session.courseOfferingId, 'courseOfferingId');
+      const offeringRef = firestore.collection('courseOfferings').doc(offeringId);
+      const enrollmentRef = firestore.collection('enrollments').doc(`${offeringId}_${studentUid}`);
+      const recordRef = firestore.collection('attendanceRecords').doc(`${sessionId}_${studentUid}`);
+
+      const [offeringSnap, enrollmentSnap, recordSnap] = await Promise.all([
+        transaction.get(offeringRef),
+        transaction.get(enrollmentRef),
+        transaction.get(recordRef),
+      ]);
+
+      if (!offeringSnap.exists || offeringSnap.data()!.lecturerUid !== lecturerUid) {
+        throw new HttpsError('permission-denied', 'The lecturer is not assigned to this course offering.');
+      }
+      const offering = offeringSnap.data()!;
+      if (!enrollmentSnap.exists) {
+        throw new HttpsError('permission-denied', 'The student is not enrolled in this course offering.');
+      }
+      const enrollment = enrollmentSnap.data()!;
+      if (
+        enrollment.studentUid !== studentUid ||
+        enrollment.courseOfferingId !== offeringId ||
+        enrollment.semesterId !== session.semesterId ||
+        enrollment.groupId !== offering.groupId ||
+        enrollment.status !== 'enrolled'
+      ) {
+        throw new HttpsError('permission-denied', 'The student is not eligible for this session.');
+      }
+
+      const attendanceMode = validateSessionMode(session.attendanceMode);
+      const existing = recordSnap.exists ? recordSnap.data()! : null;
+      const now = FieldValue.serverTimestamp();
+
+      if (attended) {
+        const preservedIndicator =
+          existing?.displayIndicator === 'green' || existing?.displayIndicator === 'yellow'
+            ? existing.displayIndicator
+            : attendanceMode === 'online'
+              ? null
+              : 'green';
+        const preservedEvidence = existing?.locationEvidence ?? {
+          status: 'not_required',
+          source: 'not_applicable',
+          reliability: 'not_applicable',
+        };
+        const payload = {
+          sessionId,
+          courseOfferingId: offeringId,
+          semesterId: session.semesterId,
+          studentUid,
+          groupId: enrollment.groupId,
+          submissionStatus: 'submitted',
+          scanAt: existing?.scanAt ?? now,
+          qrMode: session.qrMode,
+          attendanceMode,
+          locationEvidence: preservedEvidence,
+          displayIndicator: preservedIndicator,
+          lecturerJudgement: {
+            status: 'marked_present',
+            reviewedByUid: lecturerUid,
+            reviewedAt: now,
+            note: note ?? 'Marked attended by lecturer',
+          },
+        };
+        if (recordSnap.exists) {
+          transaction.update(recordRef, payload);
+        } else {
+          transaction.create(recordRef, payload);
+        }
+        return {
+          sessionId,
+          studentUid,
+          attended: true,
+          submissionStatus: 'submitted',
+          displayIndicator: preservedIndicator,
+          lecturerJudgementStatus: 'marked_present',
+        };
+      }
+
+      const absentPayload = {
+        sessionId,
+        courseOfferingId: offeringId,
+        semesterId: session.semesterId,
+        studentUid,
+        groupId: enrollment.groupId,
+        submissionStatus: 'not_submitted',
+        scanAt: null,
+        qrMode: session.qrMode,
+        attendanceMode,
+        locationEvidence: existing?.locationEvidence ?? null,
+        displayIndicator: 'red',
+        lecturerJudgement: {
+          status: 'marked_absent',
+          reviewedByUid: lecturerUid,
+          reviewedAt: now,
+          note: note ?? 'Marked not attended by lecturer',
+        },
+      };
+      if (recordSnap.exists) {
+        transaction.update(recordRef, absentPayload);
+      } else {
+        transaction.create(recordRef, absentPayload);
+      }
+      return {
+        sessionId,
+        studentUid,
+        attended: false,
+        submissionStatus: 'not_submitted',
+        displayIndicator: 'red',
+        lecturerJudgementStatus: 'marked_absent',
+      };
+    });
+
+    return result;
   } catch (error) {
     return rethrow(error);
   }

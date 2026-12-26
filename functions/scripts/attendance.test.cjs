@@ -195,3 +195,39 @@ test('summarizes student attendance history with green, yellow, and closed-witho
   assert.equal('locationEvidence' in result.records[2], false);
   assert.equal('qrTokenDigest' in result.records[2], false);
 });
+
+test('summarizeStudentAttendanceHistory reflects lecturer manual absent overrides accurately', () => {
+  const enrolledSessions = [
+    {
+      sessionId: 'sess-override',
+      courseOfferingId: 'off-1',
+      courseCode: 'KOM4263',
+      courseName: 'Pengaturcaraan Web',
+      semesterId: 'DIT-2026-2027-S1',
+      groupId: 'G01',
+      attendanceMode: 'physical',
+      status: 'open',
+      classDate: '2026-10-20',
+      startTime: '09:00',
+      endTime: '11:00',
+      venue: 'Makmal Komputer 2',
+    },
+  ];
+  const rawRecords = [
+    {
+      sessionId: 'sess-override',
+      displayIndicator: 'red',
+      submissionStatus: 'not_submitted',
+      scanAt: null,
+      lecturerJudgementStatus: 'marked_absent',
+    },
+  ];
+
+  const summary = summarizeStudentAttendanceHistory(enrolledSessions, rawRecords);
+  assert.equal(summary.summary.verifiedCount, 0);
+  assert.equal(summary.summary.missingCount, 1);
+  assert.equal(summary.records.length, 1);
+  assert.equal(summary.records[0].submissionStatus, 'not_submitted');
+  assert.equal(summary.records[0].displayIndicator, 'red');
+  assert.equal(summary.records[0].lecturerJudgementStatus, 'marked_absent');
+});

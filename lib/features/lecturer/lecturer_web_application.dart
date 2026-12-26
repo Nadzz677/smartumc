@@ -11,6 +11,7 @@ import '../../core/design_system/widgets/smart_umc_app_icon.dart';
 import '../admin/admin_form_modal.dart';
 import 'lecturer_attendance_models.dart';
 import 'lecturer_attendance_repository.dart';
+import 'lecturer_student_roster_view.dart';
 import 'lecturer_views.dart';
 import 'lecturer_widgets.dart';
 
@@ -42,6 +43,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   static const _navItems = <(String, IconData)>[
     ('Dashboard Overview', Icons.grid_view_rounded),
     ('Attendance', Icons.qr_code_2_outlined),
+    ('Student Roster', Icons.people_outline),
     ('My Courses', Icons.menu_book_outlined),
     ('QR Session Details', Icons.qr_code_scanner_outlined),
     ('Class Schedule', Icons.calendar_today_outlined),
@@ -62,6 +64,8 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   List<LecturerSessionSummary> _offeringSessions = const [];
   LecturerSessionSummary? _selectedSession;
   final Map<String, LecturerSessionAttendanceDetail> _rosterCache = {};
+  final Map<String, List<LecturerOfferingStudent>> _offeringStudentsCache = {};
+  final Set<String> _updatingStudentUids = {};
 
   bool _loading = true;
   bool _refreshing = false;
@@ -71,9 +75,6 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   // Session default preferences (local to this browser session).
   bool _defaultDynamicQr = true;
   bool _defaultRequireLocation = true;
-  int _defaultSessionMinutes = 15;
-  bool _notifyUnverifiedScans = true;
-  bool _weeklySummary = false;
 
   @override
   void initState() {
@@ -113,12 +114,27 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         return;
       }
 
-      // Fetch sessions for all assigned offerings in parallel.
+      // Fetch sessions and enrolled student rosters for all assigned offerings
+      // in parallel so Attendance and Student Roster open instantaneously.
       final sessionLists = await Future.wait(
         offerings.map(
           (o) => _attendanceRepo
               .listSessions(courseOfferingId: o.id)
               .catchError((_) => const <LecturerSessionSummary>[]),
+        ),
+      );
+      unawaited(
+        Future.wait(
+          offerings.map(
+            (o) => _attendanceRepo
+                .getOfferingStudents(o.id)
+                .then((students) {
+                  if (mounted) {
+                    setState(() => _offeringStudentsCache[o.id] = students);
+                  }
+                })
+                .catchError((_) {}),
+          ),
         ),
       );
       if (!mounted) return;
@@ -279,6 +295,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
 
     var attendanceMode = _defaultRequireLocation ? 'physical' : 'online';
     var qrMode = _defaultDynamicQr ? 'dynamic' : 'static';
+    var openImmediately = true;
     var scheduleIndex = 0;
     final dateCtrl = TextEditingController(
       text: _nextDateForWeekday(offering.schedule.first.scheduleDay),
@@ -380,6 +397,32 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: kPortalInputFill,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kPortalBorder),
+                ),
+                child: SwitchListTile.adaptive(
+                  key: const ValueKey('create-session-open-immediately'),
+                  value: openImmediately,
+                  activeTrackColor: kLecturerPrimaryBlue,
+                  title: const Text(
+                    'Open session immediately',
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Allow students to scan the QR code right away without an extra click.',
+                    style: TextStyle(color: AppColors.slate, fontSize: 12),
+                  ),
+                  onChanged: (v) => setLocal(() => openImmediately = v),
+                ),
+              ),
             ],
           ),
         ),
@@ -395,10 +438,13 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
           classDate: dateCtrl.text.trim(),
           scheduleIndex: scheduleIndex,
         );
+        if (openImmediately && createdId.isNotEmpty) {
+          await _attendanceRepo.openSession(createdId);
+        }
         if (!mounted) return;
         setState(() {
           _selectedOffering = offering;
-          _selectedSection = openQrViewAfter ? 3 : 1;
+          _selectedSection = openQrViewAfter ? 4 : 1;
         });
         await _loadSessionsForOffering(
           offering.id,
@@ -436,6 +482,27 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   Future<void> _closeSelectedSession() async {
     final s = _selectedSession;
     if (s == null) return;
+    final confirmed = await showAdminFormModal<bool>(
+      context: context,
+      builder: (ctx) => AdminFormModal(
+        title: 'Close Attendance Session',
+        subtitle:
+            'Immediately end scanning for ${s.classDate} (${s.startTime}-${s.endTime}).',
+        icon: Icons.stop_circle_outlined,
+        primaryLabel: 'Close Session',
+        maxWidth: 480,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: const Text(
+          'Closing this session early stops any student from scanning the QR code after class ends. Students who have not scanned will be marked as No Scan Recorded, though you can still edit attendance in Student Roster.',
+          style: TextStyle(
+            color: Color(0xFF334155),
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await _attendanceRepo.closeSession(s.sessionId);
@@ -443,6 +510,15 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         s.courseOfferingId,
         selectSessionId: s.sessionId,
       );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Attendance session closed. Late QR scans are now blocked.',
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -453,7 +529,70 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
     }
   }
 
-  void _openAttendanceForOffering(CourseOffering offering) {
+  Future<void> _setStudentAttendance(String studentUid, bool attended) async {
+    final session = _selectedSession;
+    if (session == null) return;
+    final sid = session.sessionId;
+    final previousDetail = _rosterCache[sid];
+
+    setState(() {
+      _updatingStudentUids.add(studentUid);
+      if (previousDetail != null) {
+        final updatedStudents = previousDetail.students.map((s) {
+          if (s.studentUid != studentUid) return s;
+          return LecturerRosterStudent(
+            studentUid: s.studentUid,
+            displayName: s.displayName,
+            matricNumber: s.matricNumber,
+            attendanceSubmissionStatus: attended
+                ? 'submitted'
+                : 'not_submitted',
+            scanAt: attended
+                ? (s.scanAt ?? DateTime.now().toUtc().toIso8601String())
+                : null,
+            displayIndicator: attended
+                ? (s.displayIndicator == 'yellow'
+                      ? 'yellow'
+                      : (session.attendanceMode == 'online' ? null : 'green'))
+                : 'red',
+            locationEvidence: s.locationEvidence,
+            lecturerJudgementStatus: attended
+                ? 'marked_present'
+                : 'marked_absent',
+          );
+        }).toList();
+        _rosterCache[sid] = LecturerSessionAttendanceDetail(
+          sessionId: previousDetail.sessionId,
+          status: previousDetail.status,
+          attendanceMode: previousDetail.attendanceMode,
+          students: updatedStudents,
+        );
+      }
+    });
+
+    try {
+      await _attendanceRepo.setStudentAttendance(
+        sessionId: sid,
+        studentUid: studentUid,
+        attended: attended,
+      );
+      final fresh = await _attendanceRepo.getSessionAttendance(sid);
+      if (!mounted) return;
+      setState(() {
+        _rosterCache[sid] = fresh;
+        _updatingStudentUids.remove(studentUid);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (previousDetail != null) _rosterCache[sid] = previousDetail;
+        _updatingStudentUids.remove(studentUid);
+        _error = 'Unable to update student attendance: $e';
+      });
+    }
+  }
+
+  void _selectOfferingForSection(CourseOffering offering, int targetSection) {
     final sessions = _allSessions
         .where((s) => s.courseOfferingId == offering.id)
         .toList();
@@ -461,14 +600,29 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
       _selectedOffering = offering;
       _offeringSessions = sessions;
       _selectedSession = sessions.isNotEmpty ? sessions.first : null;
-      _selectedSection = 1;
+      _selectedSection = targetSection;
     });
+    if (!_offeringStudentsCache.containsKey(offering.id)) {
+      unawaited(
+        _attendanceRepo
+            .getOfferingStudents(offering.id)
+            .then((students) {
+              if (mounted) {
+                setState(() => _offeringStudentsCache[offering.id] = students);
+              }
+            })
+            .catchError((_) {}),
+      );
+    }
     if (sessions.isNotEmpty) {
       _loadSessionRoster(sessions.first.sessionId);
     } else {
       _loadSessionsForOffering(offering.id);
     }
   }
+
+  void _openAttendanceForOffering(CourseOffering offering) =>
+      _selectOfferingForSection(offering, 1);
 
   void _openSessionReport(LecturerSessionSummary session) {
     final off = _offerings.where((o) => o.id == session.courseOfferingId);
@@ -714,7 +868,7 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
   Widget _buildTopBar(String title, String lecturerName, bool compact) {
     final breadcrumb = _selectedSection == 0
         ? 'Dashboard'
-        : _selectedSection == 3
+        : _selectedSection == 4
         ? 'Dashboard > Attendance > QR Session Details'
         : 'Dashboard > $title';
 
@@ -765,15 +919,6 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
             tooltip: 'Refresh data',
             onPressed: _loadOfferingsAndSessions,
             icon: const Icon(Icons.refresh, size: 20),
-          ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('No new notifications.')),
-              );
-            },
-            icon: const Icon(Icons.notifications_outlined, size: 20),
           ),
           const SizedBox(width: 8),
           if (!compact) ...[
@@ -858,8 +1003,8 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         offerings: _offerings,
         sessions: _allSessions,
         rosterCache: _rosterCache,
-        onOpenProfile: () => setState(() => _selectedSection = 5),
-        onViewAllCourses: () => setState(() => _selectedSection = 2),
+        onOpenProfile: () => setState(() => _selectedSection = 6),
+        onViewAllCourses: () => setState(() => _selectedSection = 3),
         onOpenAttendance: _openAttendanceForOffering,
         onStartQrSession: (off) =>
             _createSessionDialog(forOffering: off, openQrViewAfter: true),
@@ -880,9 +1025,30 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         onCreateSession: () => _createSessionDialog(),
         onOpenSession: _openSelectedSession,
         onCloseSession: _closeSelectedSession,
-        onOpenQrDetails: () => setState(() => _selectedSection = 3),
+        onOpenQrDetails: () => setState(() => _selectedSection = 4),
+        onSetAttendance: _setStudentAttendance,
+        updatingStudentUids: _updatingStudentUids,
       ),
-      2 => LecturerCoursesView(
+      2 => LecturerStudentRosterView(
+        offerings: _offerings,
+        selectedOffering: _selectedOffering,
+        offeringStudents: _selectedOffering != null
+            ? (_offeringStudentsCache[_selectedOffering!.id] ?? const [])
+            : const [],
+        sessions: _offeringSessions,
+        selectedSession: _selectedSession,
+        attendanceDetail: activeDetail,
+        updatingStudentUids: _updatingStudentUids,
+        busy: _busy,
+        onSelectOffering: (off) => _selectOfferingForSection(off, 2),
+        onSelectSession: (s) {
+          setState(() => _selectedSession = s);
+          _loadSessionRoster(s.sessionId);
+        },
+        onCreateSession: () => _createSessionDialog(),
+        onSetAttendance: _setStudentAttendance,
+      ),
+      3 => LecturerCoursesView(
         offerings: _offerings,
         sessions: _allSessions,
         rosterCache: _rosterCache,
@@ -890,13 +1056,14 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         onStartQrSession: (off) =>
             _createSessionDialog(forOffering: off, openQrViewAfter: true),
       ),
-      3 => LecturerQrSessionDetailsView(
+      4 => LecturerQrSessionDetailsView(
         offerings: _offerings,
         selectedOffering: _selectedOffering,
         sessions: _offeringSessions,
         selectedSession: _selectedSession,
         busy: _busy,
         onBackToDashboard: () => setState(() => _selectedSection = 0),
+        onSelectOffering: (off) => _selectOfferingForSection(off, 4),
         onSelectSession: (s) {
           setState(() => _selectedSession = s);
           _loadSessionRoster(s.sessionId);
@@ -904,25 +1071,18 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         onOpenSession: _openSelectedSession,
         onCloseSession: _closeSelectedSession,
         onCreateSession: () => _createSessionDialog(openQrViewAfter: true),
+        onViewAttendance: () => setState(() => _selectedSection = 2),
       ),
-      4 => LecturerScheduleView(offerings: _offerings),
-      5 => LecturerProfileView(
+      5 => LecturerScheduleView(offerings: _offerings),
+      6 => LecturerProfileView(
         user: widget.user,
         offerings: _offerings,
         sessions: _allSessions,
         defaultDynamicQr: _defaultDynamicQr,
         defaultRequireLocation: _defaultRequireLocation,
-        defaultSessionMinutes: _defaultSessionMinutes,
-        notifyUnverifiedScans: _notifyUnverifiedScans,
-        weeklySummary: _weeklySummary,
         onToggleDynamicQr: (v) => setState(() => _defaultDynamicQr = v),
         onToggleRequireLocation: (v) =>
             setState(() => _defaultRequireLocation = v),
-        onChangeSessionMinutes: (v) =>
-            setState(() => _defaultSessionMinutes = v),
-        onToggleNotifyUnverified: (v) =>
-            setState(() => _notifyUnverifiedScans = v),
-        onToggleWeeklySummary: (v) => setState(() => _weeklySummary = v),
       ),
       _ => const SizedBox.shrink(),
     };

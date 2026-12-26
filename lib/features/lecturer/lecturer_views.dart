@@ -619,6 +619,8 @@ class LecturerAttendanceView extends StatefulWidget {
     required this.onOpenSession,
     required this.onCloseSession,
     required this.onOpenQrDetails,
+    this.onSetAttendance,
+    this.updatingStudentUids = const {},
     super.key,
   });
 
@@ -634,6 +636,9 @@ class LecturerAttendanceView extends StatefulWidget {
   final VoidCallback onOpenSession;
   final VoidCallback onCloseSession;
   final VoidCallback onOpenQrDetails;
+  final Future<void> Function(String studentUid, bool attended)?
+  onSetAttendance;
+  final Set<String> updatingStudentUids;
 
   @override
   State<LecturerAttendanceView> createState() => _LecturerAttendanceViewState();
@@ -882,10 +887,27 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                   label: const Text('Open Session'),
                 ),
               if (session?.status == 'open')
-                OutlinedButton.icon(
-                  style: lecturerOutlinedButtonStyle(),
+                TextButton.icon(
+                  key: const ValueKey('attendance-close-session-btn'),
+                  style: TextButton.styleFrom(
+                    backgroundColor: kLecturerRedBg,
+                    foregroundColor: kLecturerRed,
+                    minimumSize: const Size(0, 42),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: const BorderSide(color: kLecturerRedBorder),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   onPressed: widget.busy ? null : widget.onCloseSession,
-                  icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                  icon: const Icon(Icons.stop_circle_outlined, size: 17),
                   label: const Text('Close Session'),
                 ),
             ],
@@ -1562,14 +1584,49 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
           ),
         ),
         DataCell(
-          IconButton(
-            tooltip: 'View location evidence',
-            onPressed: () => _showStudentLocationDialog(student),
-            icon: const Icon(
-              Icons.map_outlined,
-              size: 18,
-              color: kLecturerPrimaryBlue,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onSetAttendance != null)
+                widget.updatingStudentUids.contains(student.studentUid)
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: () => widget.onSetAttendance!(
+                          student.studentUid,
+                          !student.isAttended,
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: student.isAttended
+                              ? kLecturerRed
+                              : kLecturerGreen,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 32),
+                        ),
+                        child: Text(
+                          student.isAttended ? 'Mark Absent' : 'Mark Present',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+              IconButton(
+                tooltip: 'View location evidence',
+                onPressed: () => _showStudentLocationDialog(student),
+                icon: const Icon(
+                  Icons.map_outlined,
+                  size: 18,
+                  color: kLecturerPrimaryBlue,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -1590,6 +1647,8 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
     required this.onOpenSession,
     required this.onCloseSession,
     required this.onCreateSession,
+    this.onSelectOffering,
+    this.onViewAttendance,
     super.key,
   });
 
@@ -1599,10 +1658,12 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
   final LecturerSessionSummary? selectedSession;
   final bool busy;
   final VoidCallback onBackToDashboard;
+  final ValueChanged<CourseOffering>? onSelectOffering;
   final ValueChanged<LecturerSessionSummary> onSelectSession;
   final VoidCallback onOpenSession;
   final VoidCallback onCloseSession;
   final VoidCallback onCreateSession;
+  final VoidCallback? onViewAttendance;
 
   @override
   Widget build(BuildContext context) {
@@ -1623,6 +1684,37 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
               icon: const Icon(Icons.arrow_back, size: 16),
               label: const Text('Back to Dashboard'),
             ),
+            if (offerings.isNotEmpty && onSelectOffering != null)
+              SizedBox(
+                width: 290,
+                child: DropdownButtonFormField<String>(
+                  initialValue: offering?.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Subject / Course',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    isDense: true,
+                  ),
+                  items: offerings
+                      .map(
+                        (o) => DropdownMenuItem(
+                          value: o.id,
+                          child: Text(
+                            '${_offeringCode(o)} · ${_offeringName(o)} (${o.groupId})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    if (id == null) return;
+                    final next = offerings.firstWhere((o) => o.id == id);
+                    onSelectOffering!(next);
+                  },
+                ),
+              ),
             if (sessions.isNotEmpty)
               SizedBox(
                 width: 300,
@@ -1662,10 +1754,27 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                 label: const Text('Open Session'),
               ),
             if (session?.status == 'open')
-              OutlinedButton.icon(
-                style: lecturerOutlinedButtonStyle(),
+              TextButton.icon(
+                key: const ValueKey('qr-top-close-session-btn'),
+                style: TextButton.styleFrom(
+                  backgroundColor: kLecturerRedBg,
+                  foregroundColor: kLecturerRed,
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: kLecturerRedBorder),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onPressed: busy ? null : onCloseSession,
-                icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                icon: const Icon(Icons.stop_circle_outlined, size: 17),
                 label: const Text('Close Session'),
               ),
           ],
@@ -1673,43 +1782,99 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
         const SizedBox(height: 18),
         lecturerCard(
           padding: const EdgeInsets.all(28),
-          child: session == null
-              ? Column(
-                  children: [
-                    const Icon(
-                      Icons.qr_code_2_outlined,
-                      size: 48,
-                      color: AppColors.slate,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'No attendance session selected yet.',
-                      style: TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+          child: session == null || session.status == 'closed'
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  child: Column(
+                    key: const ValueKey('qr-session-empty-state'),
+                    children: [
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: session?.status == 'closed'
+                              ? kLecturerRedBg
+                              : const Color(0xFFF1F5F9),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: session?.status == 'closed'
+                                ? kLecturerRedBorder
+                                : kLecturerBorder,
+                          ),
+                        ),
+                        child: Icon(
+                          session?.status == 'closed'
+                              ? Icons.lock_outline_rounded
+                              : Icons.qr_code_2_outlined,
+                          size: 32,
+                          color: session?.status == 'closed'
+                              ? kLecturerRed
+                              : AppColors.slate,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Create a session to preview its QR details card.',
-                      style: TextStyle(color: AppColors.slate),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      style: lecturerPrimaryButtonStyle(),
-                      onPressed: offerings.isEmpty ? null : onCreateSession,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create Session'),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      Text(
+                        session?.status == 'closed'
+                            ? 'Attendance Session Closed'
+                            : 'No Active QR Session',
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        session?.status == 'closed'
+                            ? 'The QR code has been cleared for ${offering != null ? _offeringCode(offering) : session!.courseOfferingId} (${session!.classDate}, ${session.startTime}-${session.endTime}). Students can no longer scan.'
+                            : 'Start a new attendance session to display a scannable QR code for your class.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.slate,
+                          fontSize: 13.5,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (session?.status == 'closed' &&
+                              onViewAttendance != null)
+                            OutlinedButton.icon(
+                              style: lecturerOutlinedButtonStyle(),
+                              onPressed: onViewAttendance,
+                              icon: const Icon(
+                                Icons.people_outline,
+                                size: 17,
+                              ),
+                              label: const Text('Review Student Roster'),
+                            ),
+                          FilledButton.icon(
+                            style: lecturerPrimaryButtonStyle(),
+                            onPressed: offerings.isEmpty
+                                ? null
+                                : onCreateSession,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Start New QR Session'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 )
               : Column(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.qr_code_2_outlined,
@@ -1727,7 +1892,54 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                             ),
                           ],
                         ),
-                        lecturerStatusPill(session.status),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            lecturerStatusPill(session.status),
+                            if (session.status == 'created') ...[
+                              const SizedBox(width: 10),
+                              FilledButton.icon(
+                                style: lecturerPrimaryButtonStyle(),
+                                onPressed: busy ? null : onOpenSession,
+                                icon: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Open Session'),
+                              ),
+                            ],
+                            if (session.status == 'open') ...[
+                              const SizedBox(width: 10),
+                              FilledButton.icon(
+                                key: const ValueKey(
+                                  'qr-card-close-session-btn',
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: kLecturerRed,
+                                  foregroundColor: AppColors.white,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                onPressed: busy ? null : onCloseSession,
+                                icon: const Icon(
+                                  Icons.stop_circle_outlined,
+                                  size: 17,
+                                ),
+                                label: const Text('Close Session Early'),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -1763,6 +1975,41 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (session.status == 'closed') ...[
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kLecturerRedBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: kLecturerRedBorder),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline,
+                              color: kLecturerRed,
+                              size: 18,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'This session is closed. Students can no longer scan QR codes for this class.',
+                                style: TextStyle(
+                                  color: Color(0xFF991B1B),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     const Text(
                       'Next refresh in',
@@ -1770,11 +2017,15 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      session.qrMode == 'dynamic'
+                      session.status == 'closed'
+                          ? 'CLOSED'
+                          : session.qrMode == 'dynamic'
                           ? '01:00'
                           : session.status.toUpperCase(),
-                      style: const TextStyle(
-                        color: kLecturerPrimaryBlue,
+                      style: TextStyle(
+                        color: session.status == 'closed'
+                            ? kLecturerRed
+                            : kLecturerPrimaryBlue,
                         fontSize: 36,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
@@ -1786,14 +2037,88 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                       style: TextStyle(color: AppColors.slate, fontSize: 12),
                     ),
                     const SizedBox(height: 28),
-                    LecturerQrPreviewFrame(
-                      size: 320,
-                      isActive: session.status == 'open',
+                    LayoutBuilder(
+                      builder: (context, qrConstraints) {
+                        final qrSize = qrConstraints.maxWidth.clamp(
+                          280.0,
+                          460.0,
+                        );
+                        return LecturerQrPreviewFrame(
+                          key: const ValueKey('qr-details-large-frame'),
+                          size: qrSize,
+                          isActive: session.status == 'open',
+                        );
+                      },
                     ),
+                    const SizedBox(height: 24),
+                    if (session.status == 'open')
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: kLecturerBorder),
+                        ),
+                        child: Wrap(
+                          spacing: 14,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.shield_outlined,
+                                  size: 18,
+                                  color: AppColors.slate,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Ending class early? Close this session to prevent further student scans.',
+                                  style: TextStyle(
+                                    color: AppColors.slate,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: kLecturerRed,
+                                foregroundColor: AppColors.white,
+                                minimumSize: const Size(0, 42),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              onPressed: busy ? null : onCloseSession,
+                              icon: const Icon(
+                                Icons.stop_circle_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('End Class & Close Session'),
+                            ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 16),
                   ],
                 ),
         ),
+        const SizedBox(height: 32),
       ],
     );
   }
@@ -1995,14 +2320,8 @@ class LecturerProfileView extends StatelessWidget {
     required this.sessions,
     required this.defaultDynamicQr,
     required this.defaultRequireLocation,
-    required this.defaultSessionMinutes,
-    required this.notifyUnverifiedScans,
-    required this.weeklySummary,
     required this.onToggleDynamicQr,
     required this.onToggleRequireLocation,
-    required this.onChangeSessionMinutes,
-    required this.onToggleNotifyUnverified,
-    required this.onToggleWeeklySummary,
     super.key,
   });
 
@@ -2011,14 +2330,8 @@ class LecturerProfileView extends StatelessWidget {
   final List<LecturerSessionSummary> sessions;
   final bool defaultDynamicQr;
   final bool defaultRequireLocation;
-  final int defaultSessionMinutes;
-  final bool notifyUnverifiedScans;
-  final bool weeklySummary;
   final ValueChanged<bool> onToggleDynamicQr;
   final ValueChanged<bool> onToggleRequireLocation;
-  final ValueChanged<int> onChangeSessionMinutes;
-  final ValueChanged<bool> onToggleNotifyUnverified;
-  final ValueChanged<bool> onToggleWeeklySummary;
 
   @override
   Widget build(BuildContext context) {
@@ -2125,43 +2438,49 @@ class LecturerProfileView extends StatelessWidget {
           const Divider(height: 28, color: kLecturerBorder),
           _ProfileInfoItem(Icons.badge_outlined, 'Role', 'Lecturer'),
           _ProfileInfoItem(
+            Icons.perm_identity_outlined,
+            'Staff ID',
+            user.staffId ?? 'Assigned Faculty',
+          ),
+          _ProfileInfoItem(
+            Icons.apartment_outlined,
+            'Department',
+            user.department ?? 'Information Technology',
+          ),
+          _ProfileInfoItem(
             Icons.mail_outline,
             'University Email',
             user.email ?? 'Not set',
-          ),
-          _ProfileInfoItem(
-            Icons.fingerprint,
-            'Account UID',
-            user.uid,
           ),
           _ProfileInfoItem(
             Icons.calendar_today_outlined,
             'Active Semester',
             semesterLabel,
           ),
-          const SizedBox(height: 14),
-          SizedBox(
+          const SizedBox(height: 12),
+          Container(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kLecturerPrimaryBlue,
-                side: const BorderSide(color: Color(0xFFBFDBFE)),
-                minimumSize: const Size(0, 40),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Profile updates are managed by the University Administration.',
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: kLecturerBorder),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline, size: 16, color: AppColors.slate),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Faculty profile records are maintained by University Administration.',
+                    style: TextStyle(
+                      color: AppColors.slate,
+                      fontSize: 11.5,
+                      height: 1.35,
                     ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit Profile'),
+                ),
+              ],
             ),
           ),
         ],
@@ -2350,7 +2669,7 @@ class LecturerProfileView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Account & Preferences',
+                        'Attendance Session Defaults',
                         style: TextStyle(
                           color: AppColors.ink,
                           fontSize: 15,
@@ -2358,7 +2677,7 @@ class LecturerProfileView extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Session defaults saved for this browser session',
+                        'Pre-selected options when creating a new QR session',
                         style: TextStyle(color: AppColors.slate, fontSize: 12),
                       ),
                     ],
@@ -2367,66 +2686,11 @@ class LecturerProfileView extends StatelessWidget {
               ),
               const Divider(height: 24, color: kLecturerBorder),
               _PrefToggleRow(
-                title: 'Email notifications for unverified scans',
-                subtitle: 'Preference flag for scans without verified location.',
-                value: notifyUnverifiedScans,
-                onChanged: onToggleNotifyUnverified,
-              ),
-              const Divider(height: 18, color: kLecturerBorder),
-              _PrefToggleRow(
                 title: 'Dynamic QR by default',
-                subtitle: 'Pre-select 1-minute auto-refreshing QR for new sessions.',
+                subtitle:
+                    'Pre-select 1-minute auto-refreshing QR for new sessions.',
                 value: defaultDynamicQr,
                 onChanged: onToggleDynamicQr,
-              ),
-              const Divider(height: 18, color: kLecturerBorder),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Default QR session duration',
-                          style: TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Suggested open duration for new QR sessions.',
-                          style: TextStyle(
-                            color: AppColors.slate,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 132,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: defaultSessionMinutes,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        isDense: true,
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 15, child: Text('15 minutes')),
-                        DropdownMenuItem(value: 30, child: Text('30 minutes')),
-                        DropdownMenuItem(value: 60, child: Text('60 minutes')),
-                      ],
-                      onChanged: (v) => onChangeSessionMinutes(v ?? 15),
-                    ),
-                  ),
-                ],
               ),
               const Divider(height: 18, color: kLecturerBorder),
               _PrefToggleRow(
@@ -2434,13 +2698,6 @@ class LecturerProfileView extends StatelessWidget {
                 subtitle: 'Pre-select physical class mode with GPS evidence.',
                 value: defaultRequireLocation,
                 onChanged: onToggleRequireLocation,
-              ),
-              const Divider(height: 18, color: kLecturerBorder),
-              _PrefToggleRow(
-                title: 'Weekly attendance summary',
-                subtitle: 'Preference flag for weekly summary delivery.',
-                value: weeklySummary,
-                onChanged: onToggleWeeklySummary,
               ),
             ],
           ),

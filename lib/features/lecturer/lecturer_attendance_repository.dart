@@ -15,6 +15,15 @@ abstract interface class LecturerAttendanceRepository {
   Future<void> openSession(String sessionId);
   Future<void> closeSession(String sessionId);
   Future<LecturerSessionAttendanceDetail> getSessionAttendance(String sessionId);
+  Future<List<LecturerOfferingStudent>> getOfferingStudents(
+    String courseOfferingId,
+  );
+  Future<void> setStudentAttendance({
+    required String sessionId,
+    required String studentUid,
+    required bool attended,
+    String? note,
+  });
   Future<LecturerQrTokenResult> getAttendanceQr(String sessionId);
 }
 
@@ -106,6 +115,38 @@ class FirebaseLecturerAttendanceRepository
       attendanceMode: (map['attendanceMode'] as String?) ?? 'physical',
       students: students,
     );
+  }
+
+  @override
+  Future<List<LecturerOfferingStudent>> getOfferingStudents(
+    String courseOfferingId,
+  ) async {
+    final map = await _call('getLecturerOfferingStudents', {
+      'courseOfferingId': courseOfferingId,
+    });
+    final list = map['students'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map(
+          (m) => LecturerOfferingStudent.fromMap(Map<String, dynamic>.from(m)),
+        )
+        .toList();
+  }
+
+  @override
+  Future<void> setStudentAttendance({
+    required String sessionId,
+    required String studentUid,
+    required bool attended,
+    String? note,
+  }) async {
+    await _call('setLecturerStudentAttendance', {
+      'sessionId': sessionId,
+      'studentUid': studentUid,
+      'attended': attended,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
   }
 
   @override

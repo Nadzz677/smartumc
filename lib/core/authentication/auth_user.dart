@@ -20,6 +20,12 @@ class AuthUser {
   /// Student matriculation number (applicable for [UserRole.student]).
   final String? matricNumber;
 
+  /// Staff identifier (applicable for [UserRole.lecturer], [UserRole.admin], [UserRole.superAdmin]).
+  final String? staffId;
+
+  /// Department or faculty assignment (applicable for staff accounts).
+  final String? department;
+
   /// Display name of the user.
   final String? displayName;
 
@@ -28,6 +34,8 @@ class AuthUser {
     required this.role,
     this.email,
     this.matricNumber,
+    this.staffId,
+    this.department,
     this.displayName,
   });
 
@@ -63,11 +71,20 @@ class AuthUser {
       }
     }
 
+    final rawStaffId = profile['staffId'];
+    final rawDepartment = profile['department'];
+
     return AuthUser(
       uid: uid,
       role: role,
       email: email,
       matricNumber: normalizedMatric,
+      staffId: rawStaffId is String && rawStaffId.trim().isNotEmpty
+          ? rawStaffId.trim()
+          : null,
+      department: rawDepartment is String && rawDepartment.trim().isNotEmpty
+          ? rawDepartment.trim()
+          : null,
       displayName: profile['displayName'] is String ? profile['displayName'] as String : null,
     );
   }

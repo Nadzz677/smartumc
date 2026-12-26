@@ -61,6 +61,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   String? _selectedStudentUid;
 
   final _studentSearchCtrl = TextEditingController();
+  final _auditSearchCtrl = TextEditingController();
   String _studentStatusFilter = 'all';
 
   AdminDashboardOverview? _overview;
@@ -97,6 +98,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   @override
   void dispose() {
     _studentSearchCtrl.dispose();
+    _auditSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -117,11 +119,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
       });
 
       final studentsFuture = _repository
-          .listUsers(
-            role: 'student',
-            search: _studentSearchCtrl.text,
-            status: _studentStatusFilter == 'all' ? null : _studentStatusFilter,
-          )
+          .listUsers(role: 'student')
           .then((value) {
         if (!mounted) return;
         setState(() => _studentsResult = value);
@@ -281,74 +279,14 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Text(
-                    'WORKSPACE',
-                    style: TextStyle(
-                      color: AppColors.slate,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ),
-                for (var i = 0; i < _navItems.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      decoration: BoxDecoration(
-                        color: _selectedSection == i
-                            ? kAdminPrimaryBlue
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InkWell(
-                          key: ValueKey('admin-nav-$i'),
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => _selectSection(i),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _navItems[i].$2,
-                                  size: 18,
-                                  color: _selectedSection == i
-                                      ? AppColors.white
-                                      : AppColors.slate,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _navItems[i].$1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _selectedSection == i
-                                          ? AppColors.white
-                                          : AppColors.ink,
-                                      fontSize: 13,
-                                      fontWeight: _selectedSection == i
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                _sidebarGroupLabel('OVERVIEW'),
+                _buildSidebarItem(0),
+                const SizedBox(height: 12),
+                _sidebarGroupLabel('PEOPLE & ACADEMICS'),
+                for (var i = 1; i <= 6; i++) _buildSidebarItem(i),
+                const SizedBox(height: 12),
+                _sidebarGroupLabel('CAMPUS & GOVERNANCE'),
+                for (var i = 7; i < _navItems.length; i++) _buildSidebarItem(i),
               ],
             ),
           ),
@@ -386,6 +324,79 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sidebarGroupLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.slate,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebarItem(int i) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: _selectedSection == i
+              ? kAdminPrimaryBlue
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            key: ValueKey('admin-nav-$i'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _selectSection(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _navItems[i].$2,
+                    size: 18,
+                    color: _selectedSection == i
+                        ? AppColors.white
+                        : AppColors.slate,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _navItems[i].$1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _selectedSection == i
+                            ? AppColors.white
+                            : AppColors.ink,
+                        fontSize: 13,
+                        fontWeight: _selectedSection == i
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -602,50 +613,59 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
         ),
         const SizedBox(height: 20),
         adminSurfaceCard(
+          padding: EdgeInsets.zero,
           child: _admins.isEmpty
-              ? const Text('No managed admin accounts created yet. Click "Add New Admin" to provision one.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Admin Name')),
-                      DataColumn(label: Text('Admin ID')),
-                      DataColumn(label: Text('Department')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Actions')),
-                    ],
-                    rows: _admins.map((a) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(a.displayName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                          DataCell(Text(a.staffId ?? a.email)),
-                          DataCell(Text(a.department ?? 'Administration')),
-                          DataCell(adminStatusBadge(a.status)),
-                          DataCell(
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextButton(
-                                  onPressed: () => _openResetAdminPasswordDialog(a),
-                                  child: const Text('Reset Password'),
-                                ),
-                                TextButton(
-                                  onPressed: () async {
-                                    await _repository.deleteAdminAccount(a.uid);
-                                    await _loadAll();
-                                  },
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xFFB91C1C),
-                                  ),
-                                  child: const Text('Delete'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'No managed admin accounts created yet. Click "Add New Admin" to provision one.',
                   ),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Admin Name')),
+                    DataColumn(label: Text('Admin ID')),
+                    DataColumn(label: Text('Department')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: _admins.map((a) {
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            a.displayName,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(Text(a.staffId ?? a.email)),
+                        DataCell(Text(a.department ?? 'Administration')),
+                        DataCell(adminStatusBadge(a.status)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    _openResetAdminPasswordDialog(a),
+                                child: const Text('Reset Password'),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await _repository.deleteAdminAccount(a.uid);
+                                  await _loadAll();
+                                },
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFB91C1C),
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -653,6 +673,19 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   }
 
   Widget _buildAuditLogs() {
+    final query = _auditSearchCtrl.text.trim().toLowerCase();
+    final filteredLogs = query.isEmpty
+        ? _auditLogs
+        : _auditLogs.where((log) {
+            final hay = [
+              log['actorName'],
+              log['actorRole'],
+              log['action'],
+              log['summary'],
+            ].whereType<String>().join(' ').toLowerCase();
+            return hay.contains(query);
+          }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -671,30 +704,51 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
         ),
         const SizedBox(height: 20),
         adminSurfaceCard(
-          child: _auditLogs.isEmpty
-              ? const Text('No administrative actions recorded yet.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Timestamp')),
-                      DataColumn(label: Text('Actor')),
-                      DataColumn(label: Text('Role')),
-                      DataColumn(label: Text('Action')),
-                      DataColumn(label: Text('Summary')),
-                    ],
-                    rows: _auditLogs.map((log) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text((log['createdAt'] as String?) ?? '-')),
-                          DataCell(Text((log['actorName'] as String?) ?? '-', style: const TextStyle(fontWeight: FontWeight.w600))),
-                          DataCell(adminStatusBadge((log['actorRole'] as String?) ?? 'admin')),
-                          DataCell(Text((log['action'] as String?) ?? '-')),
-                          DataCell(Text((log['summary'] as String?) ?? '-')),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+          child: TextField(
+            controller: _auditSearchCtrl,
+            decoration: adminInputDecoration(
+              hintText: 'Filter logs by actor, action, or summary...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        const SizedBox(height: 16),
+        adminSurfaceCard(
+          padding: EdgeInsets.zero,
+          child: filteredLogs.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No administrative actions match your filter.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Timestamp')),
+                    DataColumn(label: Text('Actor')),
+                    DataColumn(label: Text('Role')),
+                    DataColumn(label: Text('Action')),
+                    DataColumn(label: Text('Summary')),
+                  ],
+                  rows: filteredLogs.map((log) {
+                    return DataRow(
+                      cells: [
+                        DataCell(Text((log['createdAt'] as String?) ?? '-')),
+                        DataCell(
+                          Text(
+                            (log['actorName'] as String?) ?? '-',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(
+                          adminStatusBadge(
+                            (log['actorRole'] as String?) ?? 'admin',
+                          ),
+                        ),
+                        DataCell(Text((log['action'] as String?) ?? '-')),
+                        DataCell(Text((log['summary'] as String?) ?? '-')),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],
@@ -964,26 +1018,33 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
               if (overview.recentStudents.isEmpty)
                 const Text('No students provisioned yet.')
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Student Name')),
-                      DataColumn(label: Text('Matric Number')),
-                      DataColumn(label: Text('Programme')),
-                      DataColumn(label: Text('Status')),
-                    ],
-                    rows: overview.recentStudents.map((s) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(s.displayName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                          DataCell(Text((s.matricNumber ?? '-').toUpperCase())),
-                          DataCell(Text(s.programme ?? 'Diploma in Information Technology')),
-                          DataCell(adminStatusBadge(s.status)),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Student Name')),
+                    DataColumn(label: Text('Matric Number')),
+                    DataColumn(label: Text('Programme')),
+                    DataColumn(label: Text('Status')),
+                  ],
+                  rows: overview.recentStudents.map((s) {
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            s.displayName,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        DataCell(Text((s.matricNumber ?? '-').toUpperCase())),
+                        DataCell(
+                          Text(
+                            s.programme ??
+                                'Diploma in Information Technology',
+                          ),
+                        ),
+                        DataCell(adminStatusBadge(s.status)),
+                      ],
+                    );
+                  }).toList(),
                 ),
             ],
           ),
@@ -993,6 +1054,22 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   }
 
   Widget _buildStudentManagement() {
+    final query = _studentSearchCtrl.text.trim().toLowerCase();
+    final filteredStudents = _studentsResult.users.where((s) {
+      if (_studentStatusFilter != 'all' && s.status != _studentStatusFilter) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final hay = [
+        s.displayName,
+        s.matricNumber,
+        s.contactEmail,
+        s.email,
+        s.programme,
+      ].whereType<String>().join(' ').toLowerCase();
+      return hay.contains(query);
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1071,10 +1148,10 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                 child: TextField(
                   controller: _studentSearchCtrl,
                   decoration: adminInputDecoration(
-                    hintText: 'Search by student name or matric number',
+                    hintText: 'Search by student name or matric number...',
                     prefixIcon: const Icon(Icons.search, size: 20),
                   ),
-                  onSubmitted: (_) => _loadAll(),
+                  onChanged: (_) => setState(() {}),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1092,55 +1169,58 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                       child: Text('Inactive'),
                     ),
                   ],
-                  onChanged: (v) {
-                    setState(() => _studentStatusFilter = v ?? 'all');
-                    _loadAll();
-                  },
+                  onChanged: (v) =>
+                      setState(() => _studentStatusFilter = v ?? 'all'),
                 ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                style: adminPrimaryButtonStyle(),
-                onPressed: _loadAll,
-                child: const Text('Search'),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
         adminSurfaceCard(
-          child: _studentsResult.users.isEmpty
-              ? const Text('No student records match your filter.')
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Student Name')),
-                      DataColumn(label: Text('Matric Number')),
-                      DataColumn(label: Text('Programme')),
-                      DataColumn(label: Text('Email')),
-                      DataColumn(label: Text('Account Status')),
-                      DataColumn(label: Text('Actions')),
-                    ],
-                    rows: _studentsResult.users.map((s) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(s.displayName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                          DataCell(Text((s.matricNumber ?? '-').toUpperCase())),
-                          DataCell(Text(s.programme ?? 'Diploma in Information Technology')),
-                          DataCell(Text(s.contactEmail ?? s.email)),
-                          DataCell(adminStatusBadge(s.status)),
-                          DataCell(
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _selectedStudentUid = s.uid),
-                              child: const Text('View'),
-                            ),
+          padding: EdgeInsets.zero,
+          child: filteredStudents.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No student records match your filter.'),
+                )
+              : adminFullWidthTable(
+                  columns: const [
+                    DataColumn(label: Text('Student Name')),
+                    DataColumn(label: Text('Matric Number')),
+                    DataColumn(label: Text('Programme')),
+                    DataColumn(label: Text('Email')),
+                    DataColumn(label: Text('Account Status')),
+                    DataColumn(label: Text('Actions')),
+                  ],
+                  rows: filteredStudents.map((s) {
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            s.displayName,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        ),
+                        DataCell(Text((s.matricNumber ?? '-').toUpperCase())),
+                        DataCell(
+                          Text(
+                            s.programme ??
+                                'Diploma in Information Technology',
+                          ),
+                        ),
+                        DataCell(Text(s.contactEmail ?? s.email)),
+                        DataCell(adminStatusBadge(s.status)),
+                        DataCell(
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _selectedStudentUid = s.uid),
+                            child: const Text('View Profile'),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
                 ),
         ),
       ],

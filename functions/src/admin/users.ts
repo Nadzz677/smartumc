@@ -6,8 +6,10 @@ import { requireActiveIdentity } from '../authorization/guard';
 import { recordAuditLog } from './audit';
 import {
   AdminDomainError,
+  canResetTargetRole,
   validateCreateLecturerInput,
   validateCreateStudentInput,
+  validateResetUserPasswordInput,
   validateUpdateStudentProfileInput,
 } from './domain';
 
@@ -530,6 +532,37 @@ export const resetAdminPassword = onCall(async (request) => {
     });
 
     return { uid: targetUid, reset: true };
+  } catch (error) {
+    return rethrow(error);
+  }
+});
+
+export const resetUserPassword = onCall(async (request) => {
+  try {
+    const caller = await requireActiveIdentity(request, ADMIN_ROLES);
+    const { targetUid, newPassword } = validateResetUserPasswordInput(request.data);
+    const snapshot = await firestore.collection('users').doc(targetUid).get();
+    if (!snapshot.exists) {
+      throw new HttpsError('not-found', 'User account was not found.');
+    }
+    const targetData = snapshot.data()!;
+    const targetRole = targetData.role;
+    if (!canResetTargetRole(caller.role, targetRole)) {
+      throw new HttpsError(
+        'permission-denied',
+        'You do not have permission to reset the password for this account role.',
+      );
+    }
+
+    await getAuth().updateUser(targetUid, { password: newPassword });
+    await recordAuditLog(caller, {
+      action: 'reset_user_password',
+      targetType: String(targetRole),
+      targetId: targetUid,
+      summary: `Reset password for ${targetRole} ${targetData.displayName ?? targetUid}`,
+    });
+
+    return { uid: targetUid, role: targetRole, reset: true };
   } catch (error) {
     return rethrow(error);
   }

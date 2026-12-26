@@ -17,7 +17,9 @@ abstract interface class AdminRepository {
   Future<Map<String, dynamic>> createSyntheticLecturer(Map<String, dynamic> payload);
   Future<Map<String, dynamic>> createSyntheticAdmin(Map<String, dynamic> payload);
   Future<void> resetAdminPassword({required String targetUid, required String newPassword});
+  Future<void> resetUserPassword({required String targetUid, required String newPassword});
   Future<void> deleteAdminAccount(String targetUid);
+  Future<void> deletePortalRecord({required String entityType, required String recordId});
   Future<List<Map<String, dynamic>>> listAuditLogs();
   Future<void> updateUserStatus({required String targetUid, required String status});
   Future<AdminPortalCatalog> loadPortalCatalog();
@@ -144,8 +146,30 @@ class FirebaseAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> resetUserPassword({
+    required String targetUid,
+    required String newPassword,
+  }) async {
+    await _call('resetUserPassword', {
+      'targetUid': targetUid,
+      'newPassword': newPassword,
+    });
+  }
+
+  @override
   Future<void> deleteAdminAccount(String targetUid) async {
     await _call('deleteAdminAccount', {'targetUid': targetUid});
+  }
+
+  @override
+  Future<void> deletePortalRecord({
+    required String entityType,
+    required String recordId,
+  }) async {
+    await _call('deletePortalRecord', {
+      'entityType': entityType,
+      'recordId': recordId,
+    });
   }
 
   @override

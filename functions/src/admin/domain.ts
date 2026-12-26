@@ -482,3 +482,58 @@ export function validateUpdateSupportTicketInput(raw: unknown) {
   const resolutionNote = data.resolutionNote !== undefined ? optionalText(data.resolutionNote, 1000) : undefined;
   return { ticketId, status, priority, resolutionNote };
 }
+
+const DELETABLE_PORTAL_ENTITIES = [
+  'course',
+  'courseOffering',
+  'bulletin',
+  'calendarEvent',
+  'academicResult',
+] as const;
+
+export type DeletablePortalEntity = (typeof DELETABLE_PORTAL_ENTITIES)[number];
+
+export function validateDeletePortalRecordInput(raw: unknown): {
+  entityType: DeletablePortalEntity;
+  collectionName: string;
+  recordId: string;
+} {
+  const data = asObject(raw, 'deletePortalRecord');
+  const entityType = oneOf(data.entityType, DELETABLE_PORTAL_ENTITIES, 'entityType');
+  const recordId = requiredId(data.recordId, 'recordId');
+  const collectionByEntity: Record<DeletablePortalEntity, string> = {
+    course: 'courses',
+    courseOffering: 'courseOfferings',
+    bulletin: 'bulletins',
+    calendarEvent: 'calendarEvents',
+    academicResult: 'academicResults',
+  };
+  return {
+    entityType,
+    collectionName: collectionByEntity[entityType],
+    recordId,
+  };
+}
+
+export function validateResetUserPasswordInput(raw: unknown): {
+  targetUid: string;
+  newPassword: string;
+} {
+  const data = asObject(raw, 'resetUserPassword');
+  const targetUid = requiredId(data.targetUid, 'targetUid');
+  const newPassword = typeof data.newPassword === 'string' ? data.newPassword : '';
+  if (newPassword.trim().length < 6 || newPassword.length > 128) {
+    return invalid('newPassword must be between 6 and 128 characters.');
+  }
+  return { targetUid, newPassword };
+}
+
+export function canResetTargetRole(callerRole: string, targetRole: unknown): boolean {
+  if (targetRole === 'student' || targetRole === 'lecturer') {
+    return callerRole === 'admin' || callerRole === 'super_admin';
+  }
+  if (targetRole === 'admin') {
+    return callerRole === 'super_admin';
+  }
+  return false;
+}

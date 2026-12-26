@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   AdminDomainError,
   academicResultDocumentId,
+  canResetTargetRole,
   detectScheduleConflicts,
   validateAcademicResultInput,
   validateBulletinInput,
@@ -11,6 +12,8 @@ const {
   validateCourseOfferingInput,
   validateCreateLecturerInput,
   validateCreateStudentInput,
+  validateDeletePortalRecordInput,
+  validateResetUserPasswordInput,
   validateSupportTicketInput,
   validateUpdateStudentProfileInput,
   validateUpdateSupportTicketInput,
@@ -268,4 +271,39 @@ test('validates student avatarDataUrl and bulletin event details + PDF/image att
       }),
     /attachment|mime/i,
   );
+});
+
+test('validates portal record deletion allowlist and role-gated password reset rules', () => {
+  const del = validateDeletePortalRecordInput({
+    entityType: 'bulletin',
+    recordId: 'bul-001',
+  });
+  assert.equal(del.collectionName, 'bulletins');
+  assert.equal(del.recordId, 'bul-001');
+
+  assert.throws(
+    () => validateDeletePortalRecordInput({ entityType: 'users', recordId: 'u1' }),
+    AdminDomainError,
+  );
+  assert.throws(
+    () => validateDeletePortalRecordInput({ entityType: 'course', recordId: 'bad/id' }),
+    AdminDomainError,
+  );
+
+  const reset = validateResetUserPasswordInput({
+    targetUid: 'stu-001',
+    newPassword: 'NewPassword123!',
+  });
+  assert.equal(reset.targetUid, 'stu-001');
+  assert.throws(
+    () => validateResetUserPasswordInput({ targetUid: 'stu-001', newPassword: '123' }),
+    /newPassword/,
+  );
+
+  assert.equal(canResetTargetRole('admin', 'student'), true);
+  assert.equal(canResetTargetRole('admin', 'lecturer'), true);
+  assert.equal(canResetTargetRole('admin', 'admin'), false);
+  assert.equal(canResetTargetRole('admin', 'super_admin'), false);
+  assert.equal(canResetTargetRole('super_admin', 'admin'), true);
+  assert.equal(canResetTargetRole('super_admin', 'super_admin'), false);
 });
