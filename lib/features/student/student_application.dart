@@ -499,7 +499,7 @@ class _StudentApplicationState extends State<StudentApplication> {
                         child: FilledButton(
                           key: const ValueKey('student-confirm-exit-btn'),
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.brandCyan,
+                            backgroundColor: const Color(0xFFDC2626),
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(46),
                             shape: RoundedRectangleBorder(
