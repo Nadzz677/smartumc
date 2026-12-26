@@ -422,7 +422,7 @@ class _StudentApplicationState extends State<StudentApplication> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(dialogContext, true),
-                        child: const Text('YES'),
+                        child: const Text('Sign Out'),
                       ),
                     ),
                   ],

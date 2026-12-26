@@ -368,15 +368,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   ],
                 ),
-              )
-                  .animate()
-                  .fadeIn(duration: 200.ms, curve: Curves.easeOutCubic)
-                  .slideY(
-                    begin: 0.03,
-                    end: 0,
-                    duration: 200.ms,
-                    curve: Curves.easeOutCubic,
-                  ),
+              ),
             ],
           ),
         );

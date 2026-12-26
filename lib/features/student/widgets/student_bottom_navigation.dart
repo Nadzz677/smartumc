@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -14,12 +14,12 @@ class StudentBottomNavigation extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const _items = <({String label, String asset})>[
-    (label: 'Home', asset: 'assets/design/home/nav_home.svg'),
-    (label: 'Activities', asset: 'assets/design/home/nav_activities.svg'),
-    (label: 'QR', asset: 'assets/design/home/nav_qr.svg'),
-    (label: 'Events', asset: 'assets/design/home/nav_events.svg'),
-    (label: 'Profile', asset: 'assets/design/home/nav_profile.svg'),
+  static const _items = <({String label, IconData icon})>[
+    (label: 'Home', icon: LucideIcons.house),
+    (label: 'Activities', icon: LucideIcons.bookOpen),
+    (label: 'QR', icon: LucideIcons.qrCode),
+    (label: 'Events', icon: LucideIcons.megaphone),
+    (label: 'Profile', icon: LucideIcons.userRound),
   ];
 
   @override
@@ -81,7 +81,7 @@ class StudentBottomNavigation extends StatelessWidget {
             ? AppColors.accentOf(context)
             : (AppColors.isDark(context)
                   ? AppColors.darkMuted
-                  : const Color(0xFF9C9C9C));
+                  : const Color(0xFF94A3B8));
         return Semantics(
           button: true,
           selected: selected,
@@ -98,14 +98,7 @@ class StudentBottomNavigation extends StatelessWidget {
                     scale: selected ? 1.12 : 1.0,
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutBack,
-                    child: SvgPicture.asset(
-                      item.asset,
-                      width: 22,
-                      height: 22,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                      excludeFromSemantics: true,
-                    ),
+                    child: Icon(item.icon, size: 21, color: color),
                   ),
                   const SizedBox(height: 3),
                   AnimatedDefaultTextStyle(
@@ -113,8 +106,8 @@ class StudentBottomNavigation extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     style: TextStyle(
                       color: color,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                     child: Text(item.label),
                   ),
@@ -155,26 +148,16 @@ class StudentBottomNavigation extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Column(
+              child: const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SvgPicture.asset(
-                    'assets/design/home/nav_qr.svg',
-                    width: 22,
-                    height: 22,
-                    fit: BoxFit.contain,
-                    colorFilter: const ColorFilter.mode(
-                      AppColors.white,
-                      BlendMode.srcIn,
-                    ),
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
+                  Icon(LucideIcons.qrCode, size: 21, color: AppColors.white),
+                  SizedBox(height: 2),
+                  Text(
                     'QR',
                     style: TextStyle(
                       color: AppColors.white,
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

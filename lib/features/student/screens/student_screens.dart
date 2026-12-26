@@ -173,7 +173,9 @@ class StudentProfileScreen extends StatelessWidget {
 
     return _scroll([
       ShadCard(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        width: double.infinity,
+        columnCrossAxisAlignment: CrossAxisAlignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
         radius: BorderRadius.circular(20),
         backgroundColor: AppColors.surfaceOf(context),
         border: ShadBorder.all(
@@ -191,56 +193,63 @@ class StudentProfileScreen extends StatelessWidget {
                   offset: const Offset(0, 4),
                 ),
               ],
-        child: Column(
-          children: [
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.paleSurfaceOf(context),
-                border: Border.all(
-                  color: AppColors.borderOf(context),
-                  width: 3,
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.paleSurfaceOf(context),
+                  border: Border.all(
+                    color: AppColors.borderOf(context),
+                    width: 2.5,
+                  ),
                 ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: avatarBytes != null
-                  ? Image.memory(
-                      avatarBytes,
-                      key: const ValueKey('student-profile-avatar-image'),
-                      fit: BoxFit.cover,
-                      width: 104,
-                      height: 104,
-                      errorBuilder: (_, _, _) => Icon(
+                clipBehavior: Clip.antiAlias,
+                child: avatarBytes != null
+                    ? Image.memory(
+                        avatarBytes,
+                        key: const ValueKey('student-profile-avatar-image'),
+                        fit: BoxFit.cover,
+                        width: 96,
+                        height: 96,
+                        errorBuilder: (_, _, _) => Icon(
+                          LucideIcons.user,
+                          size: 40,
+                          color: AppColors.accentOf(context),
+                        ),
+                      )
+                    : Icon(
                         LucideIcons.user,
-                        size: 44,
+                        size: 40,
                         color: AppColors.accentOf(context),
                       ),
-                    )
-                  : Icon(
-                      LucideIcons.user,
-                      size: 44,
-                      color: AppColors.accentOf(context),
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              displayName,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.inkOf(context),
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              details?.programme ?? 'Student',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.mutedOf(context), fontSize: 14),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Text(
+                displayName,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.inkOf(context),
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                details?.programme ?? 'Student',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.mutedOf(context),
+                  fontSize: 13.5,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       _ProfileSection(
@@ -951,7 +960,15 @@ class SecurityPasswordScreen extends StatelessWidget {
             ],
           ),
         ),
-      ]),
+      ])
+          .animate()
+          .fadeIn(duration: 200.ms, curve: Curves.easeOutCubic)
+          .slideY(
+            begin: 0.03,
+            end: 0,
+            duration: 200.ms,
+            curve: Curves.easeOutCubic,
+          ),
     );
   }
 }
@@ -1059,7 +1076,15 @@ class AboutScreen extends StatelessWidget {
             ],
           ),
         ),
-      ]),
+      ])
+          .animate()
+          .fadeIn(duration: 200.ms, curve: Curves.easeOutCubic)
+          .slideY(
+            begin: 0.03,
+            end: 0,
+            duration: 200.ms,
+            curve: Curves.easeOutCubic,
+          ),
     );
   }
 }
@@ -1254,7 +1279,7 @@ class _ProfileSection extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final divider = AppColors.dividerOf(context);
     return ShadCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       radius: BorderRadius.circular(20),
       backgroundColor: AppColors.surfaceOf(context),
       border: ShadBorder.all(
@@ -1278,33 +1303,33 @@ class _ProfileSection extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   color: AppColors.paleSurfaceOf(context),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(icon, color: AppColors.accentOf(context), size: 17),
+                child: Icon(icon, color: AppColors.accentOf(context), size: 15),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.inkOf(context),
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: 1, color: divider),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 11),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1312,18 +1337,18 @@ class _ProfileSection extends StatelessWidget {
                     rows[i].$1,
                     style: TextStyle(
                       color: AppColors.mutedOf(context),
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     rows[i].$2,
                     style: TextStyle(
                       color: AppColors.inkOf(context),
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      height: 1.35,
+                      height: 1.3,
                     ),
                   ),
                 ],

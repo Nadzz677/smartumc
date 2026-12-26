@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/design_system/app_colors.dart';
 import '../widgets/student_page_scaffold.dart';
@@ -118,7 +118,15 @@ class SettingsScaffold extends StatelessWidget {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
-                  child: body,
+                  child: body
+                      .animate()
+                      .fadeIn(duration: 200.ms, curve: Curves.easeOutCubic)
+                      .slideY(
+                        begin: 0.03,
+                        end: 0,
+                        duration: 200.ms,
+                        curve: Curves.easeOutCubic,
+                      ),
                 ),
               ),
             ),

@@ -386,7 +386,7 @@ void main() {
       await tester.ensureVisible(find.text('Sign Out'));
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'YES'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
       await tester.pumpAndSettle();
       expect(authRepository.user, isNull);
       await authRepository.controller.close();
@@ -495,7 +495,7 @@ void main() {
     await tester.ensureVisible(find.text('Sign Out'));
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'YES'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
     await tester.pumpAndSettle();
 
     expect(
