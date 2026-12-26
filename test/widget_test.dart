@@ -9,6 +9,7 @@ import 'package:smartumc/core/authentication/auth_service.dart';
 import 'package:smartumc/core/authentication/auth_state.dart';
 import 'package:smartumc/core/authentication/auth_user.dart';
 import 'package:smartumc/core/constants/user_role.dart';
+import 'package:smartumc/core/design_system/app_theme.dart';
 import 'package:smartumc/features/student/attendance/attendance_location_service.dart';
 import 'package:smartumc/features/student/attendance/attendance_repository.dart';
 import 'package:smartumc/features/student/attendance/qr_attendance_models.dart';
@@ -346,6 +347,8 @@ void main() {
       final service = AuthService(repository: authRepository);
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
+          builder: AppTheme.shadBuilder,
           home: StudentApplication(
             user: authRepository.user!,
             authService: service,

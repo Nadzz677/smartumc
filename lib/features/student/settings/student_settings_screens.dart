@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/design_system/app_colors.dart';
@@ -49,6 +49,20 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final signOutFg = isDark
+        ? const Color(0xFFF87171)
+        : const Color(0xFFDC2626);
+    final signOutBg = isDark
+        ? const Color(0xFF2B1416)
+        : const Color(0xFFFEF2F2);
+    final signOutHoverBg = isDark
+        ? const Color(0xFF3B1A1D)
+        : const Color(0xFFFEE2E2);
+    final signOutBorder = isDark
+        ? const Color(0xFF7F1D1D)
+        : const Color(0xFFFECACA);
+
     return SettingsScaffold(
       screenKey: const ValueKey('student-screen-settings'),
       title: 'Settings',
@@ -63,8 +77,11 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-appearance'),
-                  iconAsset: 'assets/design/settings/settings_sun.svg',
-                  iconBackground: const Color(0xFFEFF6FF),
+                  icon: LucideIcons.sun,
+                  iconBackground: isDark
+                      ? const Color(0xFF172B44)
+                      : const Color(0xFFEFF6FF),
+                  iconColor: isDark ? AppColors.darkCyan : AppColors.actionBlue,
                   title: 'Appearance',
                   subtitle: 'Theme and display preferences',
                   onTap: () => onOpen(StudentRoutes.appearance),
@@ -76,8 +93,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-notifications'),
-                  iconAsset: 'assets/design/settings/settings_bell.svg',
-                  iconBackground: const Color(0xFFFFF7ED),
+                  icon: LucideIcons.bell,
+                  iconBackground: isDark
+                      ? const Color(0xFF2B2224)
+                      : const Color(0xFFFFF7ED),
+                  iconColor: isDark
+                      ? const Color(0xFFFB923C)
+                      : const Color(0xFFEA580C),
                   title: 'Notifications',
                   subtitle: 'Manage alerts and reminders',
                   onTap: () => onOpen(StudentRoutes.notifications),
@@ -94,17 +116,31 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-location-privacy'),
-                  iconAsset: 'assets/design/settings/settings_map_pin.svg',
-                  iconBackground: const Color(0xFFECFDF5),
+                  icon: LucideIcons.mapPin,
+                  iconBackground: isDark
+                      ? const Color(0xFF123328)
+                      : const Color(0xFFECFDF5),
+                  iconColor: isDark
+                      ? const Color(0xFF34D399)
+                      : const Color(0xFF059669),
                   title: 'Location & Privacy',
                   subtitle: 'Location access and attendance privacy',
                   onTap: () => onOpen(StudentRoutes.locationPrivacy),
                 ),
-                Divider(height: 1, color: AppColors.dividerOf(context)),
+                Divider(
+                  height: 1,
+                  indent: 72,
+                  color: AppColors.dividerOf(context),
+                ),
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-security-password'),
-                  iconAsset: 'assets/design/settings/settings_shield.svg',
-                  iconBackground: const Color(0xFFFEF2F2),
+                  icon: LucideIcons.shield,
+                  iconBackground: isDark
+                      ? const Color(0xFF3B1818)
+                      : const Color(0xFFFEF2F2),
+                  iconColor: isDark
+                      ? const Color(0xFFF87171)
+                      : const Color(0xFFDC2626),
                   title: 'Security & Password',
                   subtitle: 'Password and account security',
                   onTap: () => onOpen(StudentRoutes.securityPassword),
@@ -121,17 +157,29 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-help-support'),
-                  iconAsset: 'assets/design/settings/settings_help_circle.svg',
-                  iconBackground: const Color(0xFFEFF6FF),
+                  icon: LucideIcons.circleHelp,
+                  iconBackground: isDark
+                      ? const Color(0xFF172B44)
+                      : const Color(0xFFEFF6FF),
+                  iconColor: isDark ? AppColors.darkCyan : AppColors.brandCyan,
                   title: 'Help & Support',
                   subtitle: 'FAQs and technical assistance',
                   onTap: () => onOpen(StudentRoutes.helpSupport),
                 ),
-                Divider(height: 1, color: AppColors.dividerOf(context)),
+                Divider(
+                  height: 1,
+                  indent: 72,
+                  color: AppColors.dividerOf(context),
+                ),
                 _SettingsMenuRow(
                   key: const ValueKey('settings-row-about'),
-                  iconAsset: 'assets/design/settings/settings_info.svg',
-                  iconBackground: const Color(0xFFF5F3FF),
+                  icon: LucideIcons.info,
+                  iconBackground: isDark
+                      ? const Color(0xFF23254A)
+                      : const Color(0xFFF5F3FF),
+                  iconColor: isDark
+                      ? const Color(0xFFA78BFA)
+                      : const Color(0xFF6D28D9),
                   title: 'About SmartUMC',
                   subtitle: 'App version and information',
                   onTap: () => onOpen(StudentRoutes.about),
@@ -140,54 +188,29 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFDC2626),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  blurRadius: 2,
-                  offset: Offset(4, 4),
-                ),
-              ],
+          ShadButton.outline(
+            key: const ValueKey('settings-sign-out'),
+            width: double.infinity,
+            height: 48,
+            backgroundColor: signOutBg,
+            hoverBackgroundColor: signOutHoverBg,
+            foregroundColor: signOutFg,
+            hoverForegroundColor: signOutFg,
+            decoration: ShadDecoration(
+              border: ShadBorder.all(
+                color: signOutBorder,
+                width: 1,
+                radius: BorderRadius.circular(16),
+              ),
             ),
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                key: const ValueKey('settings-sign-out'),
-                onTap: onLogout,
-                borderRadius: BorderRadius.circular(16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SvgPicture.asset(
-                            'assets/design/settings/settings_log_out.svg',
-                            width: 18,
-                            height: 18,
-                            fit: BoxFit.contain,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                        const Text(
-                          'Sign Out',
-                          style: TextStyle(
-                            color: AppColors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            onPressed: onLogout,
+            leading: Icon(LucideIcons.logOut, size: 17, color: signOutFg),
+            child: Text(
+              'Sign Out',
+              style: TextStyle(
+                color: signOutFg,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -199,16 +222,18 @@ class SettingsScreen extends StatelessWidget {
 
 class _SettingsMenuRow extends StatelessWidget {
   const _SettingsMenuRow({
-    required this.iconAsset,
+    required this.icon,
     required this.iconBackground,
+    required this.iconColor,
     required this.title,
     required this.subtitle,
     required this.onTap,
     super.key,
   });
 
-  final String iconAsset;
+  final IconData icon;
   final Color iconBackground;
+  final Color iconColor;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -230,15 +255,7 @@ class _SettingsMenuRow extends StatelessWidget {
                   color: iconBackground,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    iconAsset,
-                    width: 22,
-                    height: 22,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
-                ),
+                child: Icon(icon, size: 20, color: iconColor),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -266,12 +283,10 @@ class _SettingsMenuRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              SvgPicture.asset(
-                'assets/design/settings/link_next_slate.svg',
-                width: 18,
-                height: 18,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
+              Icon(
+                LucideIcons.chevronRight,
+                size: 18,
+                color: AppColors.mutedOf(context),
               ),
             ],
           ),
@@ -353,7 +368,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   ],
                 ),
-              ),
+              )
+                  .animate()
+                  .fadeIn(duration: 200.ms, curve: Curves.easeOutCubic)
+                  .slideY(
+                    begin: 0.03,
+                    end: 0,
+                    duration: 200.ms,
+                    curve: Curves.easeOutCubic,
+                  ),
             ],
           ),
         );
@@ -1013,73 +1036,167 @@ class HelpSupportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = AppColors.inkOf(context);
+    final muted = AppColors.mutedOf(context);
+    final accent = AppColors.accentOf(context);
+    final faqTitleStyle = TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+      color: ink,
+      height: 1.4,
+    );
+    final faqBodyStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w400,
+      color: muted,
+      height: 1.5,
+    );
+
     return SettingsScaffold(
       screenKey: const ValueKey('student-screen-help-&-support'),
       title: 'Help & Support',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Find quick answers or get help from campus support.',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w400,
-              color: AppColors.slate,
+              color: muted,
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           const SettingsSectionLabel('Frequently asked questions'),
           const SizedBox(height: 10),
           SettingsSurfaceCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: ShadAccordion<String>(
               children: [
-                const _FaqBlock(
-                  question: "Why can't I scan the attendance QR code?",
-                  answer:
+                ShadAccordionItem<String>(
+                  value: 'qr-scan',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  title: const Text(
+                    "Why can't I scan the attendance QR code?",
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
                       'Make sure camera permission is allowed, the QR code is still active, and you are scanning in clear lighting.',
-                ),
-                Divider(height: 20, color: AppColors.dividerOf(context)),
-                const _FaqBlock(
-                  question: 'Why is my location not verified?',
-                  answer:
-                      'Check that location permission is allowed and GPS is turned on. Signal indoors can affect accuracy, so your lecturer can still review your scan.',
-                ),
-                Divider(height: 20, color: AppColors.dividerOf(context)),
-                const _FaqBlock(
-                  question: 'What should I do if I cannot log in?',
-                  answer:
-                      'Double-check your matric number and password. If you still cannot sign in or forgot your password, contact UMC Support.',
-                ),
-                Divider(height: 20, color: AppColors.dividerOf(context)),
-                InkWell(
-                  key: const ValueKey('faq-password-link'),
-                  onTap: onOpenSecurityPassword,
-                  borderRadius: BorderRadius.circular(8),
-                  child: const _FaqBlock(
-                    question: 'How can I reset or change my password?',
-                    answer:
-                        'Students cannot change passwords directly in SmartUMC. Open Settings > Security & Password to contact the university administrator.',
+                      style: faqBodyStyle,
+                    ),
                   ),
                 ),
-                Divider(height: 20, color: AppColors.dividerOf(context)),
-                const _FaqBlock(
-                  question: 'What do the attendance status colours mean?',
-                  answer:
-                      'Green means your location was traced during the scan, yellow means you scanned without location access, and red means no scan was recorded.',
+                ShadAccordionItem<String>(
+                  value: 'location',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  title: const Text('Why is my location not verified?'),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Check that location permission is allowed and GPS is turned on. Signal indoors can affect accuracy, so your lecturer can still review your scan.',
+                      style: faqBodyStyle,
+                    ),
+                  ),
                 ),
-                Divider(height: 20, color: AppColors.dividerOf(context)),
-                const _FaqBlock(
-                  question: 'Where can I view my timetable and attendance records?',
-                  answer:
+                ShadAccordionItem<String>(
+                  value: 'login',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  title: const Text('What should I do if I cannot log in?'),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Double-check your matric number and password. If you still cannot sign in or forgot your password, contact UMC Support.',
+                      style: faqBodyStyle,
+                    ),
+                  ),
+                ),
+                ShadAccordionItem<String>(
+                  value: 'password',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  title: const Text('How can I reset or change my password?'),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Students cannot change passwords directly in SmartUMC. Open Settings > Security & Password to contact the university administrator.',
+                          style: faqBodyStyle,
+                        ),
+                        if (onOpenSecurityPassword != null) ...[
+                          const SizedBox(height: 8),
+                          ShadButton.link(
+                            key: const ValueKey('faq-password-link'),
+                            padding: EdgeInsets.zero,
+                            height: 28,
+                            foregroundColor: accent,
+                            onPressed: onOpenSecurityPassword,
+                            trailing: Icon(
+                              LucideIcons.chevronRight,
+                              size: 14,
+                              color: accent,
+                            ),
+                            child: Text(
+                              'Open Security & Password',
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                ShadAccordionItem<String>(
+                  value: 'colors',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  title: const Text(
+                    'What do the attendance status colours mean?',
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Green means your location was traced during the scan, yellow means you scanned without location access, and red means no scan was recorded.',
+                      style: faqBodyStyle,
+                    ),
+                  ),
+                ),
+                ShadAccordionItem<String>(
+                  value: 'timetable',
+                  underlineTitleOnHover: false,
+                  titleStyle: faqTitleStyle,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  separator: const SizedBox.shrink(),
+                  title: const Text(
+                    'Where can I view my timetable and attendance records?',
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
                       'Open the Activities tab at the bottom to see your class schedule, academic progress, academic calendar, and attendance history.',
+                      style: faqBodyStyle,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           const SettingsSectionLabel('Need more help?'),
           const SizedBox(height: 10),
           SettingsSurfaceCard(
@@ -1088,7 +1205,7 @@ class HelpSupportScreen extends StatelessWidget {
               children: [
                 _HelpActionRow(
                   key: const ValueKey('help-contact-umc-support'),
-                  iconAsset: 'assets/design/settings/help_message_circle.svg',
+                  icon: LucideIcons.messageCircle,
                   title: 'Contact UMC Support',
                   onTap:
                       onContactAdministrator ??
@@ -1100,7 +1217,7 @@ class HelpSupportScreen extends StatelessWidget {
                 Divider(height: 20, color: AppColors.dividerOf(context)),
                 _HelpActionRow(
                   key: const ValueKey('help-report-technical-problem'),
-                  iconAsset: 'assets/design/settings/help_wrench.svg',
+                  icon: LucideIcons.wrench,
                   title: 'Report a Technical Problem',
                   onTap: () => _openReportProblemSheet(context),
                 ),
@@ -1169,20 +1286,21 @@ class _SupportTicketTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final (badgeBg, badgeFg, label) = switch (ticket.status.toLowerCase()) {
       'resolved' => (
-        const Color(0xFFECFDF5),
-        const Color(0xFF15803D),
+        isDark ? const Color(0xFF123328) : const Color(0xFFECFDF5),
+        isDark ? const Color(0xFF34D399) : const Color(0xFF15803D),
         'RESOLVED',
       ),
       'in_progress' => (
-        const Color(0xFFFFFBEB),
-        const Color(0xFFB45309),
+        isDark ? const Color(0xFF3A2416) : const Color(0xFFFFFBEB),
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
         'IN PROGRESS',
       ),
       _ => (
-        const Color(0xFFEFF6FF),
-        const Color(0xFF1A6EBF),
+        isDark ? const Color(0xFF172B44) : const Color(0xFFEFF6FF),
+        isDark ? AppColors.darkCyan : AppColors.actionBlue,
         'OPEN',
       ),
     };
@@ -1201,12 +1319,11 @@ class _SupportTicketTile extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(999),
-              ),
+            ShadBadge.secondary(
+              backgroundColor: badgeBg,
+              hoverBackgroundColor: badgeBg,
+              foregroundColor: badgeFg,
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               child: Text(
                 label,
                 style: TextStyle(
@@ -1275,55 +1392,21 @@ class _SupportTicketTile extends StatelessWidget {
   }
 }
 
-class _FaqBlock extends StatelessWidget {
-  const _FaqBlock({required this.question, required this.answer});
-
-  final String question;
-  final String answer;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          question,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.inkOf(context),
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          answer,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            color: AppColors.mutedOf(context),
-            height: 1.4,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _HelpActionRow extends StatelessWidget {
   const _HelpActionRow({
-    required this.iconAsset,
+    required this.icon,
     required this.title,
     required this.onTap,
     super.key,
   });
 
-  final String iconAsset;
+  final IconData icon;
   final String title;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -1335,18 +1418,12 @@ class _HelpActionRow extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: isDark
+                    ? const Color(0xFF172B44)
+                    : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Center(
-                child: SvgPicture.asset(
-                  iconAsset,
-                  width: 20,
-                  height: 20,
-                  fit: BoxFit.contain,
-                  excludeFromSemantics: true,
-                ),
-              ),
+              child: Icon(icon, size: 18, color: AppColors.accentOf(context)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1361,12 +1438,10 @@ class _HelpActionRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            SvgPicture.asset(
-              'assets/design/settings/link_next_slate.svg',
-              width: 18,
-              height: 18,
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
+            Icon(
+              LucideIcons.chevronRight,
+              size: 18,
+              color: AppColors.mutedOf(context),
             ),
           ],
         ),

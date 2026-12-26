@@ -194,31 +194,35 @@ class _StudentApplicationState extends State<StudentApplication> {
         body: StudentNavigationScope(
           onBack: _routeStack.length > 1 ? _pop : null,
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 190),
-            reverseDuration: const Duration(milliseconds: 140),
+            duration: const Duration(milliseconds: 175),
+            reverseDuration: const Duration(milliseconds: 130),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, animation) {
               if (_isSubPageTransition) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.025),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
+                return RepaintBoundary(
+                  child: FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.035, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
                   ),
                 );
               }
-              return FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween<double>(
-                    begin: 0.988,
-                    end: 1.0,
-                  ).animate(animation),
-                  child: child,
+              return RepaintBoundary(
+                child: FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.988,
+                      end: 1.0,
+                    ).animate(animation),
+                    child: child,
+                  ),
                 ),
               );
             },

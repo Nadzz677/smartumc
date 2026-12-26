@@ -352,6 +352,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: HelpSupportScreen(
           portalRepository: repo,
           studentUid: 'stu-1',
@@ -389,6 +390,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: HelpSupportScreen(
           portalRepository: repo,
           studentUid: 'stu-1',

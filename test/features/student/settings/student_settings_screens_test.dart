@@ -39,6 +39,7 @@ void main() {
       MaterialApp(
         key: UniqueKey(),
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentNavigationScope(
           onBack: onBack ?? () {},
           child: child,
@@ -236,6 +237,9 @@ void main() {
       ),
     );
 
+    // Expand the collapsible password FAQ accordion item, then tap its link.
+    await tester.tap(find.text('How can I reset or change my password?'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('faq-password-link')));
     await tester.pump();
     expect(openedSecurity, isTrue);
