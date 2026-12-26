@@ -96,7 +96,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('AboutScreen renders Figma crest, version, and info dialogs', (
+  testWidgets('AboutScreen renders crest, version, and opens dedicated detail pages', (
     tester,
   ) async {
     await pumpScreen(tester, const AboutScreen());
@@ -104,14 +104,38 @@ void main() {
     expect(find.text('SmartUMC'), findsOneWidget);
     expect(find.text('Version 1.0.0'), findsOneWidget);
     expect(find.text('INFORMATION & CREDITS'), findsOneWidget);
-    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Privacy & Policy'), findsOneWidget);
     expect(find.text('Terms of Use'), findsOneWidget);
-    expect(find.text('Development Team / Credits'), findsOneWidget);
+    expect(find.text('Development Team & Credits'), findsOneWidget);
 
-    await tester.tap(find.text('Privacy Policy'));
+    await tester.tap(find.byKey(const ValueKey('about-privacy-policy')));
     await tester.pumpAndSettle();
-    expect(find.text('Close'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    expect(
+      find.byKey(const ValueKey('student-screen-privacy-policy')),
+      findsOneWidget,
+    );
+    expect(find.text('Your Campus Data, Protected'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('student-back')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('about-terms-of-use')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('student-screen-terms-of-use')),
+      findsOneWidget,
+    );
+    expect(find.text('SmartUMC Usage Guidelines'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('student-back')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('about-credits')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('student-screen-credits')),
+      findsOneWidget,
+    );
+    expect(find.text('Mobile & UI/UX Engineering'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('student-back')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

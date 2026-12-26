@@ -10,11 +10,13 @@ import '../portal/student_portal_models.dart';
 import '../portal/student_portal_repository.dart';
 import '../student_routes.dart';
 import '../widgets/student_page_scaffold.dart';
+import 'about_detail_screens.dart';
 import 'document_preview_screen.dart';
 
 export '../attendance/qr_scanner_screen.dart';
 export '../home/student_home_screen.dart';
 export '../settings/student_settings_screens.dart';
+export 'about_detail_screens.dart';
 export 'student_academic_screens.dart';
 
 class ActivitiesScreen extends StatelessWidget {
@@ -974,61 +976,114 @@ class SecurityPasswordScreen extends StatelessWidget {
 }
 
 class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key});
+  const AboutScreen({
+    this.onOpenPrivacyPolicy,
+    this.onOpenTermsOfUse,
+    this.onOpenCredits,
+    super.key,
+  });
 
-  void _showInfoDialog(BuildContext context, String title, String message) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-        ],
+  final VoidCallback? onOpenPrivacyPolicy;
+  final VoidCallback? onOpenTermsOfUse;
+  final VoidCallback? onOpenCredits;
+
+  void _openPage(BuildContext context, VoidCallback? callback, Widget page) {
+    if (callback != null) {
+      callback();
+      return;
+    }
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (routeContext, _, _) => StudentNavigationScope(
+          onBack: () => Navigator.of(routeContext).pop(),
+          child: page,
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final ink = AppColors.inkOf(context);
     final muted = AppColors.mutedOf(context);
     final divider = AppColors.dividerOf(context);
+    final border = AppColors.borderOf(context);
+
     return StudentPageScaffold(
       title: 'About SmartUMC',
       body: _scroll([
-        StudentCard(
-          child: Column(
-            children: [
-              const SmartUmcAppIcon(size: 88, borderRadius: 20),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'SmartUMC',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
+        ShadCard(
+          width: double.infinity,
+          columnCrossAxisAlignment: CrossAxisAlignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          radius: BorderRadius.circular(20),
+          backgroundColor: AppColors.surfaceOf(context),
+          border: ShadBorder.all(
+            color: isDark
+                ? AppColors.darkBorder
+                : border.withValues(alpha: 0.8),
+            width: 1,
+          ),
+          shadows: isDark
+              ? const []
+              : [
+                  BoxShadow(
+                    color: AppColors.ink.withValues(alpha: 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const SmartUmcAppIcon(size: 84, borderRadius: 20),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'SmartUMC',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Version 1.0.0',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.accentOf(context),
+                const SizedBox(height: 4),
+                Text(
+                  'Version 1.0.0',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accentOf(context),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Your student companion for class schedules, campus events, and QR attendance.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted, fontSize: 13, height: 1.45),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Your student companion for class schedules, campus events, and QR attendance.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 13, height: 1.45),
+                ),
+              ],
+            ),
           ),
         ),
         Text(
@@ -1040,40 +1095,63 @@ class AboutScreen extends StatelessWidget {
             letterSpacing: 0.6,
           ),
         ),
-        StudentCard(
+        ShadCard(
           padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _AboutLinkRow(
-                icon: Icons.shield_outlined,
-                title: 'Privacy Policy',
-                onTap: () => _showInfoDialog(
-                  context,
-                  'Privacy Policy',
-                  'SmartUMC only uses the academic and attendance details needed for your classes and QR check-ins.',
+          radius: BorderRadius.circular(20),
+          backgroundColor: AppColors.surfaceOf(context),
+          border: ShadBorder.all(
+            color: isDark
+                ? AppColors.darkBorder
+                : border.withValues(alpha: 0.8),
+            width: 1,
+          ),
+          shadows: isDark
+              ? const []
+              : [
+                  BoxShadow(
+                    color: AppColors.ink.withValues(alpha: 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Column(
+              children: [
+                _AboutLinkRow(
+                  key: const ValueKey('about-privacy-policy'),
+                  icon: LucideIcons.shieldCheck,
+                  title: 'Privacy & Policy',
+                  onTap: () => _openPage(
+                    context,
+                    onOpenPrivacyPolicy,
+                    const PrivacyPolicyScreen(),
+                  ),
                 ),
-              ),
-              Divider(height: 1, color: divider),
-              _AboutLinkRow(
-                icon: Icons.description_outlined,
-                title: 'Terms of Use',
-                onTap: () => _showInfoDialog(
-                  context,
-                  'Terms of Use',
-                  'SmartUMC is a student campus app developed as an academic Final Year Project.',
+                Divider(height: 1, indent: 68, color: divider),
+                _AboutLinkRow(
+                  key: const ValueKey('about-terms-of-use'),
+                  icon: LucideIcons.fileText,
+                  title: 'Terms of Use',
+                  onTap: () => _openPage(
+                    context,
+                    onOpenTermsOfUse,
+                    const TermsOfUseScreen(),
+                  ),
                 ),
-              ),
-              Divider(height: 1, color: divider),
-              _AboutLinkRow(
-                icon: Icons.groups_outlined,
-                title: 'Development Team / Credits',
-                onTap: () => _showInfoDialog(
-                  context,
-                  'Development Team / Credits',
-                  'Built for the Diploma in Information Technology (DIT) SmartUMC Final Year Project.',
+                Divider(height: 1, indent: 68, color: divider),
+                _AboutLinkRow(
+                  key: const ValueKey('about-credits'),
+                  icon: LucideIcons.users,
+                  title: 'Development Team & Credits',
+                  onTap: () => _openPage(
+                    context,
+                    onOpenCredits,
+                    const CreditsScreen(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ])
@@ -1218,6 +1296,7 @@ class _AboutLinkRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;
@@ -1225,44 +1304,56 @@ class _AboutLinkRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: AppColors.brandCyan, size: 20),
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 14,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: AppColors.inkOf(context),
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF172B44)
+                      : const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: AppColors.accentOf(context),
+                  size: 19,
+                ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: AppColors.inkOf(context),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 18,
+                color: AppColors.mutedOf(context),
+              ),
+            ],
           ),
-          Icon(
-            Icons.arrow_forward,
-            size: 18,
-            color: AppColors.mutedOf(context),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ProfileSection extends StatelessWidget {

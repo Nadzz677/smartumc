@@ -344,7 +344,14 @@ class _StudentApplicationState extends State<StudentApplication> {
         onOpenSecurityPassword: () => _push(StudentRoutes.securityPassword),
         onReportProblem: () => _push(StudentRoutes.reportProblem),
       ),
-      StudentRoutes.about => const AboutScreen(),
+      StudentRoutes.about => AboutScreen(
+        onOpenPrivacyPolicy: () => _push(StudentRoutes.privacyPolicy),
+        onOpenTermsOfUse: () => _push(StudentRoutes.termsOfUse),
+        onOpenCredits: () => _push(StudentRoutes.credits),
+      ),
+      StudentRoutes.privacyPolicy => const PrivacyPolicyScreen(),
+      StudentRoutes.termsOfUse => const TermsOfUseScreen(),
+      StudentRoutes.credits => const CreditsScreen(),
       StudentRoutes.notifications => NotificationsScreen(
         controller: _settingsController,
       ),
