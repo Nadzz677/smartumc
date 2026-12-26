@@ -458,20 +458,28 @@ void main() {
     expect(find.text('Student Attendance List (1 students)'), findsOneWidget);
     expect(find.text('Aina Sofea'), findsOneWidget);
     expect(find.text('Location Verified'), findsWidgets);
+    expect(find.text('Create Session'), findsNothing);
 
     // Student Roster screen (full subject list + manual attendance toggle)
     await tester.tap(find.byKey(const ValueKey('lecturer-nav-2')));
     await tester.pumpAndSettle();
     expect(find.text('Subject Student Roster (1)'), findsOneWidget);
+    expect(find.text('New Session'), findsNothing);
+    expect(find.text('Create Session'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('roster-absent-stu-1')));
     await tester.pumpAndSettle();
     expect(attendanceRepo.lastOverride, ('sess-1', 'stu-1', false));
+
+    // My Courses screen keeps session creation button
+    await tester.tap(find.byKey(const ValueKey('lecturer-nav-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('Start QR'), findsWidgets);
 
     // QR Session Details screen (enlarged QR + Close Session Early)
     await tester.tap(find.byKey(const ValueKey('lecturer-nav-4')));
     await tester.pumpAndSettle();
     expect(find.text('QR Attendance Code'), findsOneWidget);
-    expect(find.text('Stage 4C Preview'), findsOneWidget);
+    expect(find.text('QR Preview'), findsOneWidget);
     final qrBox = tester.getSize(
       find.byKey(const ValueKey('qr-details-large-frame')),
     );
@@ -484,6 +492,7 @@ void main() {
     expect(attendanceRepo.closeCalled, isTrue);
     expect(find.byKey(const ValueKey('qr-session-empty-state')), findsOneWidget);
     expect(find.byKey(const ValueKey('qr-details-large-frame')), findsNothing);
+    expect(find.text('Start New QR Session'), findsNothing);
 
     // Class Schedule screen
     await tester.tap(find.byKey(const ValueKey('lecturer-nav-5')));

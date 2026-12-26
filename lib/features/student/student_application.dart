@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/academics/academic_models.dart';
 import '../../core/academics/academic_repository.dart';
@@ -28,9 +29,12 @@ class StudentApplication extends StatefulWidget {
     required this.academicRepository,
     this.attendanceRepository,
     this.portalRepository,
+    this.initialTimetable,
+    this.initialTimetableFuture,
     this.locationService,
     this.qrCameraBuilder,
     this.settingsController,
+    this.onExitApp,
     super.key,
   });
 
@@ -39,9 +43,12 @@ class StudentApplication extends StatefulWidget {
   final AcademicRepository academicRepository;
   final AttendanceRepository? attendanceRepository;
   final StudentPortalRepository? portalRepository;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? initialTimetableFuture;
   final AttendanceLocationService? locationService;
   final QrCameraViewBuilder? qrCameraBuilder;
   final StudentSettingsController? settingsController;
+  final VoidCallback? onExitApp;
 
   @override
   State<StudentApplication> createState() => _StudentApplicationState();
@@ -50,6 +57,7 @@ class StudentApplication extends StatefulWidget {
 class _StudentApplicationState extends State<StudentApplication> {
   int _selectedIndex = 0;
   bool _isSubPageTransition = false;
+  bool _exitDialogOpen = false;
   final List<String> _routeStack = [StudentRoutes.home];
   StudentSettingsController? _ownedSettingsController;
   StudentPortalRepository? _ownedPortalRepository;
@@ -82,6 +90,8 @@ class _StudentApplicationState extends State<StudentApplication> {
   @override
   void initState() {
     super.initState();
+    _cachedTimetable = widget.initialTimetable;
+    _timetableFuture = widget.initialTimetableFuture;
     _prewarmData();
   }
 
@@ -105,7 +115,22 @@ class _StudentApplicationState extends State<StudentApplication> {
     if (portal is FirebaseStudentPortalRepository) {
       portal.prewarm(widget.user.uid);
     }
-    _refreshTimetable();
+    if (_timetableFuture == null) {
+      _refreshTimetable();
+    } else if (_cachedTimetable == null) {
+      unawaited(
+        _timetableFuture!.then(
+          (state) {
+            if (mounted) {
+              setState(() => _cachedTimetable = state);
+            } else {
+              _cachedTimetable = state;
+            }
+          },
+          onError: (_) {},
+        ),
+      );
+    }
     _refreshAttendanceHistory();
   }
 
@@ -152,15 +177,16 @@ class _StudentApplicationState extends State<StudentApplication> {
 
   @override
   Widget build(BuildContext context) {
-    final canPopApp = _routeStack.length <= 1 && _selectedIndex == 0;
     return PopScope(
-      canPop: canPopApp,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_routeStack.length > 1) {
           _pop();
         } else if (_selectedIndex != 0) {
           _selectTab(0);
+        } else {
+          unawaited(_confirmExitApp());
         }
       },
       child: Scaffold(
@@ -404,5 +430,103 @@ class _StudentApplicationState extends State<StudentApplication> {
       },
     );
     if (confirmed == true) await widget.authService.logout();
+  }
+
+  Future<void> _confirmExitApp() async {
+    if (_exitDialogOpen || !mounted) return;
+    _exitDialogOpen = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          final surface = AppColors.surfaceOf(dialogContext);
+          final ink = AppColors.inkOf(dialogContext);
+          final border = AppColors.borderOf(dialogContext);
+          final accent = AppColors.accentOf(dialogContext);
+          return Dialog(
+            backgroundColor: surface,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: AppColors.isDark(dialogContext)
+                  ? BorderSide(color: border)
+                  : BorderSide.none,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.exit_to_app_rounded, color: accent, size: 22),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Exit SmartUMC',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Divider(height: 24, color: border),
+                  Text(
+                    'Are you sure you want to exit SmartUMC?',
+                    style: TextStyle(color: ink, fontSize: 15, height: 1.4),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: ink,
+                          side: BorderSide(color: border),
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          key: const ValueKey('student-confirm-exit-btn'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.brandCyan,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: const Text('Exit'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+      if (confirmed == true) {
+        if (widget.onExitApp != null) {
+          widget.onExitApp!();
+        } else {
+          await SystemNavigator.pop();
+        }
+      }
+    } finally {
+      _exitDialogOpen = false;
+    }
   }
 }

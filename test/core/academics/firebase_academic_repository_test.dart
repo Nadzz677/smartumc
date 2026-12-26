@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smartumc/core/academics/academic_models.dart';
 import 'package:smartumc/core/academics/academic_repository.dart';
@@ -242,13 +244,43 @@ void main() {
         expect(result.error, isA<FormatException>());
       },
     );
+
+    test('fetches multiple enrolled offerings concurrently', () async {
+      final completerA = Completer<CourseOffering?>();
+      final completerB = Completer<CourseOffering?>();
+      final source = _ConcurrentOfferingDataSource(
+        enrollments: [
+          _enrollment(studentUid: 'student-1', offeringId: 'offering-a'),
+          _enrollment(studentUid: 'student-1', offeringId: 'offering-b'),
+        ],
+        completers: {'offering-a': completerA, 'offering-b': completerB},
+      );
+      final repository = _repository(
+        role: UserRole.student,
+        uid: 'student-1',
+        source: source,
+      );
+
+      final future = repository.getStudentOfferings();
+      // Let microtasks advance so all offering fetches are issued.
+      await Future<void>.delayed(Duration.zero);
+
+      expect(source.requestedOfferingIds, ['offering-a', 'offering-b']);
+
+      completerA.complete(_offering('offering-a'));
+      completerB.complete(_offering('offering-b'));
+
+      final result = await future;
+      expect(result.status, AcademicLoadStatus.data);
+      expect(result.value!.map((o) => o.id), ['offering-a', 'offering-b']);
+    });
   });
 }
 
 FirebaseAcademicRepository _repository({
   required UserRole role,
   required String uid,
-  required _FakeAcademicDataSource source,
+  required AcademicDataSource source,
 }) {
   return FirebaseAcademicRepository.withDataSources(
     identityProvider: _FakeAcademicIdentityProvider(
@@ -375,4 +407,33 @@ class _FakeAcademicDataSource implements AcademicDataSource {
     lecturerQueryUids.add(lecturerUid);
     return lecturerOfferings;
   }
+}
+
+class _ConcurrentOfferingDataSource implements AcademicDataSource {
+  _ConcurrentOfferingDataSource({
+    required this.enrollments,
+    required this.completers,
+  });
+
+  final List<AcademicEnrollment> enrollments;
+  final Map<String, Completer<CourseOffering?>> completers;
+  final List<String> requestedOfferingIds = [];
+
+  @override
+  Future<List<AcademicEnrollment>> getStudentEnrollments(
+    String studentUid,
+  ) async => enrollments;
+
+  @override
+  Future<AcademicSemester?> getSemester(String semesterId) async => null;
+
+  @override
+  Future<CourseOffering?> getOffering(String offeringId) {
+    requestedOfferingIds.add(offeringId);
+    return completers[offeringId]!.future;
+  }
+
+  @override
+  Future<List<CourseOffering>> getLecturerOfferings(String lecturerUid) async =>
+      const [];
 }

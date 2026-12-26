@@ -666,32 +666,44 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                         backgroundColor: kLecturerBorder,
                       ),
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1280),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 190),
-                              reverseDuration: const Duration(
-                                milliseconds: 130,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 170),
+                        reverseDuration: const Duration(milliseconds: 110),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        layoutBuilder: (currentChild, previousChildren) {
+                          return Stack(
+                            fit: StackFit.expand,
+                            alignment: Alignment.topCenter,
+                            children: <Widget>[
+                              ...previousChildren,
+                              if (currentChild != null) currentChild,
+                            ],
+                          );
+                        },
+                        transitionBuilder: (child, animation) =>
+                            RepaintBoundary(
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.988,
+                                    end: 1.0,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
                               ),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, animation) =>
-                                  FadeTransition(
-                                    opacity: animation,
-                                    child: SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: const Offset(0, 0.015),
-                                        end: Offset.zero,
-                                      ).animate(animation),
-                                      child: child,
-                                    ),
-                                  ),
-                              child: KeyedSubtree(
-                                key: ValueKey(
-                                  'lecturer-view-$_selectedSection-${_loading ? 'loading' : 'ready'}',
+                            ),
+                        child: KeyedSubtree(
+                          key: ValueKey(
+                            'lecturer-view-$_selectedSection-${_loading ? 'loading' : 'ready'}',
+                          ),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(24),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1280,
                                 ),
                                 child: _buildBody(),
                               ),
@@ -784,7 +796,10 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
                         child: InkWell(
                           key: ValueKey('lecturer-nav-$i'),
                           borderRadius: BorderRadius.circular(10),
-                          onTap: () => setState(() => _selectedSection = i),
+                          onTap: () {
+                            if (_selectedSection == i) return;
+                            setState(() => _selectedSection = i);
+                          },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -1022,7 +1037,6 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
           setState(() => _selectedSession = s);
           _loadSessionRoster(s.sessionId);
         },
-        onCreateSession: () => _createSessionDialog(),
         onOpenSession: _openSelectedSession,
         onCloseSession: _closeSelectedSession,
         onOpenQrDetails: () => setState(() => _selectedSection = 4),
@@ -1045,7 +1059,6 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
           setState(() => _selectedSession = s);
           _loadSessionRoster(s.sessionId);
         },
-        onCreateSession: () => _createSessionDialog(),
         onSetAttendance: _setStudentAttendance,
       ),
       3 => LecturerCoursesView(
@@ -1070,7 +1083,6 @@ class _LecturerWebApplicationState extends State<LecturerWebApplication> {
         },
         onOpenSession: _openSelectedSession,
         onCloseSession: _closeSelectedSession,
-        onCreateSession: () => _createSessionDialog(openQrViewAfter: true),
         onViewAttendance: () => setState(() => _selectedSection = 2),
       ),
       5 => LecturerScheduleView(offerings: _offerings),

@@ -38,7 +38,6 @@ class LecturerStudentRosterView extends StatefulWidget {
     required this.busy,
     required this.onSelectOffering,
     required this.onSelectSession,
-    required this.onCreateSession,
     required this.onSetAttendance,
     super.key,
   });
@@ -53,7 +52,6 @@ class LecturerStudentRosterView extends StatefulWidget {
   final bool busy;
   final ValueChanged<CourseOffering> onSelectOffering;
   final ValueChanged<LecturerSessionSummary> onSelectSession;
-  final VoidCallback onCreateSession;
   final Future<void> Function(String studentUid, bool attended) onSetAttendance;
 
   @override
@@ -153,71 +151,85 @@ class _LecturerStudentRosterViewState extends State<LecturerStudentRosterView> {
             children: [
               SizedBox(
                 width: 340,
-                child: AdminLabeledField(
+                child: PortalDropdownField<String>(
+                  key: const ValueKey('roster-offering-dropdown'),
                   label: 'Subject / Course Offering',
-                  child: DropdownButtonFormField<String>(
-                    key: const ValueKey('roster-offering-dropdown'),
-                    initialValue: offering.id,
-                    isExpanded: true,
-                    decoration: adminInputDecoration(),
-                    items: widget.offerings
-                        .map(
-                          (o) => DropdownMenuItem(
-                            value: o.id,
-                            child: Text(
-                              '${_rosterOfferingCode(o)} · ${_rosterOfferingName(o)} (${o.groupId})',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (id) {
-                      if (id == null) return;
-                      final next = widget.offerings.firstWhere(
-                        (o) => o.id == id,
-                      );
-                      widget.onSelectOffering(next);
-                    },
+                  value: offering.id,
+                  prefixIcon: const Icon(
+                    Icons.menu_book_outlined,
+                    size: 18,
+                    color: AppColors.slate,
                   ),
+                  options: widget.offerings
+                      .map(
+                        (o) => PortalDropdownOption<String>(
+                          value: o.id,
+                          label:
+                              '${_rosterOfferingCode(o)} · ${_rosterOfferingName(o)}',
+                          subtitle: 'Group ${o.groupId} · ${o.semesterId}',
+                          badge: o.groupId,
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    if (id == null) return;
+                    final next = widget.offerings.firstWhere(
+                      (o) => o.id == id,
+                    );
+                    widget.onSelectOffering(next);
+                  },
                 ),
               ),
               if (widget.sessions.isNotEmpty)
                 SizedBox(
                   width: 310,
-                  child: AdminLabeledField(
+                  child: PortalDropdownField<String>(
+                    key: const ValueKey('roster-session-dropdown'),
                     label: 'Attendance Session',
-                    child: DropdownButtonFormField<String>(
-                      key: const ValueKey('roster-session-dropdown'),
-                      initialValue: session?.sessionId,
-                      isExpanded: true,
-                      decoration: adminInputDecoration(),
-                      items: widget.sessions
-                          .map(
-                            (s) => DropdownMenuItem(
-                              value: s.sessionId,
-                              child: Text(
-                                '${s.classDate} · ${s.startTime}-${s.endTime} (${s.status.toUpperCase()})',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (sid) {
-                        if (sid == null) return;
-                        final next = widget.sessions.firstWhere(
-                          (s) => s.sessionId == sid,
-                        );
-                        widget.onSelectSession(next);
-                      },
+                    value: session?.sessionId,
+                    prefixIcon: const Icon(
+                      Icons.event_note_outlined,
+                      size: 18,
+                      color: AppColors.slate,
                     ),
+                    options: widget.sessions.map((s) {
+                      final (dot, fg, bg) = switch (s.status.toLowerCase()) {
+                        'open' => (
+                          kLecturerGreen,
+                          kLecturerGreen,
+                          kLecturerGreenBg,
+                        ),
+                        'closed' => (
+                          kLecturerRed,
+                          kLecturerRed,
+                          kLecturerRedBg,
+                        ),
+                        _ => (
+                          kLecturerYellow,
+                          const Color(0xFFB45309),
+                          kLecturerYellowBg,
+                        ),
+                      };
+                      return PortalDropdownOption<String>(
+                        value: s.sessionId,
+                        label: '${s.classDate} · ${s.startTime}-${s.endTime}',
+                        subtitle:
+                            '${s.scheduleDay}${s.venue.isNotEmpty ? ' · ${s.venue}' : ''}',
+                        badge: s.status.toUpperCase(),
+                        badgeColor: fg,
+                        badgeBgColor: bg,
+                        leadingDotColor: dot,
+                      );
+                    }).toList(),
+                    onChanged: (sid) {
+                      if (sid == null) return;
+                      final next = widget.sessions.firstWhere(
+                        (s) => s.sessionId == sid,
+                      );
+                      widget.onSelectSession(next);
+                    },
                   ),
                 ),
-              FilledButton.icon(
-                style: lecturerPrimaryButtonStyle(),
-                onPressed: widget.busy ? null : widget.onCreateSession,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('New Session'),
-              ),
             ],
           ),
         ),
@@ -298,24 +310,18 @@ class _LecturerStudentRosterViewState extends State<LecturerStudentRosterView> {
               border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
             child: Row(
-              children: [
-                const Icon(
+              children: const [
+                Icon(
                   Icons.info_outline,
                   color: kLecturerPrimaryBlue,
                   size: 20,
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
+                SizedBox(width: 12),
+                Expanded(
                   child: Text(
-                    'No attendance session exists for this subject yet. Create a session to start marking students Attended or Not Attended.',
+                    'No attendance session exists for this subject yet. Go to My Courses to start a session before marking attendance.',
                     style: TextStyle(color: AppColors.ink, fontSize: 13),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  style: lecturerPrimaryButtonStyle(),
-                  onPressed: widget.onCreateSession,
-                  child: const Text('Create Session'),
                 ),
               ],
             ),
@@ -373,23 +379,23 @@ class _LecturerStudentRosterViewState extends State<LecturerStudentRosterView> {
                           ),
                         ),
                         SizedBox(
-                          width: 170,
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _filter,
-                            isExpanded: true,
-                            decoration: adminInputDecoration(),
-                            items: const [
-                              DropdownMenuItem(
+                          width: 180,
+                          child: PortalDropdownField<String>(
+                            value: _filter,
+                            options: const [
+                              PortalDropdownOption(
                                 value: 'all',
-                                child: Text('All Students'),
+                                label: 'All Students',
                               ),
-                              DropdownMenuItem(
+                              PortalDropdownOption(
                                 value: 'attended',
-                                child: Text('Attended'),
+                                label: 'Attended',
+                                leadingDotColor: kLecturerGreen,
                               ),
-                              DropdownMenuItem(
+                              PortalDropdownOption(
                                 value: 'not_attended',
-                                child: Text('Not Attended'),
+                                label: 'Not Attended',
+                                leadingDotColor: kLecturerRed,
                               ),
                             ],
                             onChanged: (v) =>

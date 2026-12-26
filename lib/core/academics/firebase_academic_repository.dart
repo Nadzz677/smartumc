@@ -54,11 +54,15 @@ class FirebaseAcademicRepository implements AcademicRepository {
           )
           .map((enrollment) => enrollment.semesterId)
           .toSet();
+      final idList = semesterIds.toList(growable: false);
+      final fetched = await Future.wait(idList.map(_dataSource.getSemester));
       final semesters = <AcademicSemester>[];
-      for (final id in semesterIds) {
-        final semester = await _dataSource.getSemester(id);
+      for (var i = 0; i < idList.length; i++) {
+        final semester = fetched[i];
         if (semester == null) {
-          throw FormatException('Enrollment references missing semester $id.');
+          throw FormatException(
+            'Enrollment references missing semester ${idList[i]}.',
+          );
         }
         semesters.add(semester);
       }
@@ -82,11 +86,16 @@ class FirebaseAcademicRepository implements AcademicRepository {
             entry.status == 'enrolled' &&
             (semesterId == null || entry.semesterId == semesterId),
       );
+      final eligibleList = eligible.toList(growable: false);
+      final fetched = await Future.wait(
+        eligibleList.map(
+          (enrollment) => _dataSource.getOffering(enrollment.courseOfferingId),
+        ),
+      );
       final offerings = <CourseOffering>[];
-      for (final enrollment in eligible) {
-        final offering = await _dataSource.getOffering(
-          enrollment.courseOfferingId,
-        );
+      for (var i = 0; i < eligibleList.length; i++) {
+        final enrollment = eligibleList[i];
+        final offering = fetched[i];
         if (offering == null) {
           throw FormatException(
             'Enrollment references missing offering ${enrollment.courseOfferingId}.',

@@ -242,4 +242,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'StudentApplication shows Exit SmartUMC confirmation on back from Home',
+    (tester) async {
+      var exitCalls = 0;
+      await pumpScreen(
+        tester,
+        StudentApplication(
+          user: debugDemoStudentUser,
+          authService: DebugDemoAuthService(onExitDemo: () {}),
+          academicRepository: DebugDemoAcademicRepository(),
+          attendanceRepository: DebugDemoAttendanceRepository(),
+          onExitApp: () => exitCalls++,
+        ),
+      );
+
+      expect(
+        find.byKey(const ValueKey('student-screen-home')),
+        findsOneWidget,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Exit SmartUMC'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to exit SmartUMC?'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Exit SmartUMC'), findsNothing);
+      expect(exitCalls, 0);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('student-confirm-exit-btn')));
+      await tester.pumpAndSettle();
+      expect(exitCalls, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

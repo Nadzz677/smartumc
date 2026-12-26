@@ -170,6 +170,11 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
   }
 
   void _selectSection(int index) {
+    if (_selectedSection == index &&
+        !_addingStudent &&
+        _selectedStudentUid == null) {
+      return;
+    }
     setState(() {
       _selectedSection = index;
       _addingStudent = false;
@@ -201,27 +206,39 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
                     backgroundColor: Color(0xFFE2E8F0),
                   ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 190),
-                      reverseDuration: const Duration(milliseconds: 130),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 170),
+                    reverseDuration: const Duration(milliseconds: 110),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) {
+                      return Stack(
+                        fit: StackFit.expand,
+                        alignment: Alignment.topCenter,
+                        children: <Widget>[
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
+                    transitionBuilder: (child, animation) => RepaintBoundary(
+                      child: FadeTransition(
                         opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.015),
-                            end: Offset.zero,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.988,
+                            end: 1.0,
                           ).animate(animation),
                           child: child,
                         ),
                       ),
-                      child: KeyedSubtree(
-                        key: ValueKey(
-                          'admin-view-$_selectedSection-$_addingStudent-$_selectedStudentUid-${_loading ? 'loading' : 'ready'}',
-                        ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        'admin-view-$_selectedSection-$_addingStudent-$_selectedStudentUid-${_loading ? 'loading' : 'ready'}',
+                      ),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(28),
                         child: _buildBody(),
                       ),
                     ),
@@ -508,7 +525,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
             await showAdminFormModal<void>(
               context: context,
               builder: (ctx) => AdminFormModal(
-                title: 'Student Account Provisioned',
+                title: 'Student Account Created',
                 subtitle:
                     'Save these initial login credentials before closing this dialog.',
                 icon: Icons.verified_user_outlined,
@@ -885,7 +902,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Your central workspace for university administration (live Firestore counts).',
+          'Your central workspace for university administration.',
           style: TextStyle(color: AppColors.slate, fontSize: 14),
         ),
         const SizedBox(height: 20),
@@ -1016,7 +1033,7 @@ class _SuperAdminWebApplicationState extends State<SuperAdminWebApplication> {
               ),
               const SizedBox(height: 8),
               if (overview.recentStudents.isEmpty)
-                const Text('No students provisioned yet.')
+                const Text('No students added yet.')
               else
                 adminFullWidthTable(
                   columns: const [

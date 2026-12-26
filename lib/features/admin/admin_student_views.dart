@@ -295,7 +295,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Create a synthetic student profile and provision their Firebase Auth account (enrollment is assigned separately).',
+            'Create a new student profile and sign-in account (courses are enrolled separately).',
             style: TextStyle(color: AppColors.slate, fontSize: 14),
           ),
           const SizedBox(height: 20),
@@ -366,7 +366,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                       const SizedBox(height: 16),
                       _field(
                         controller: _emailCtrl,
-                        label: 'Contact Email (synthetic)',
+                        label: 'Contact Email',
                         hint: 'e.g. student@example.com',
                       ),
                       const SizedBox(height: 16),
@@ -394,7 +394,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'B. Academic & Account Provisioning',
+                        'B. Academic & Account Setup',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -503,7 +503,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
                           Expanded(
                             child: _field(
                               controller: _passwordCtrl,
-                              label: 'Initial Synthetic Password (Auth only)',
+                              label: 'Initial Password',
                               hint: 'Min. 6 characters',
                               required: true,
                               minLength: 6,
@@ -581,7 +581,7 @@ class _AdminAddStudentViewState extends State<AdminAddStudentView> {
               children: [
                 const Flexible(
                   child: Text(
-                    'Password is stored only in Firebase Authentication and never written to Firestore.',
+                    'Password is saved securely for sign-in and never shown in student records.',
                     style: TextStyle(color: AppColors.slate, fontSize: 13),
                   ),
                 ),
@@ -760,7 +760,7 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
       builder: (ctx) => AdminFormModal(
         title: 'Reset Student Password',
         subtitle:
-            'Set a new Firebase Auth password for ${student.displayName} (${(student.matricNumber ?? '').toUpperCase()}).',
+            'Set a new sign-in password for ${student.displayName} (${(student.matricNumber ?? '').toUpperCase()}).',
         icon: Icons.lock_reset_outlined,
         primaryLabel: 'Reset Password',
         maxWidth: 500,
@@ -1029,7 +1029,7 @@ class _AdminStudentProfileViewState extends State<AdminStudentProfileView> {
                     ),
                     const SizedBox(height: 12),
                     _kv('Matric Number', (student.matricNumber ?? '-').toUpperCase()),
-                    _kv('Login Alias', student.email),
+                    _kv('Login Email', student.email),
                     _kv('Contact Email', student.contactEmail ?? 'Not provided'),
                     _kv('Phone Number', student.phone ?? 'Not provided'),
                     _kv('IC Number (Restricted)', student.icNumberMasked ?? 'Not provided'),

@@ -249,6 +249,21 @@ class EventsScreen extends StatefulWidget {
 
 class _EventsScreenState extends State<EventsScreen> {
   int _selected = 0;
+  Stream<List<StudentBulletin>>? _bulletinsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _bulletinsStream = widget.repository?.watchPublishedBulletins();
+  }
+
+  @override
+  void didUpdateWidget(covariant EventsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository) {
+      _bulletinsStream = widget.repository?.watchPublishedBulletins();
+    }
+  }
 
   void _openDocumentPreview(StudentBulletin bulletin) {
     Navigator.of(context).push(
@@ -281,7 +296,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = widget.repository?.watchPublishedBulletins();
+    final stream = _bulletinsStream;
     return StudentPageScaffold(
       title: 'Events',
       body: SingleChildScrollView(
@@ -332,6 +347,15 @@ class _EventsScreenState extends State<EventsScreen> {
                     duration: const Duration(milliseconds: 220),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) {
+                      return Stack(
+                        alignment: Alignment.topCenter,
+                        children: <Widget>[
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
                     child: filtered.isEmpty
                         ? KeyedSubtree(
                             key: ValueKey('empty-$_selected'),
@@ -339,6 +363,7 @@ class _EventsScreenState extends State<EventsScreen> {
                           )
                         : Column(
                             key: ValueKey('list-$_selected-${filtered.length}'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               for (var i = 0; i < filtered.length; i++) ...[
                                 if (i > 0)

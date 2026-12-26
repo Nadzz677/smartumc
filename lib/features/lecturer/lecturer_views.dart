@@ -4,8 +4,17 @@ import 'package:flutter/services.dart';
 import '../../core/academics/academic_models.dart';
 import '../../core/authentication/auth_user.dart';
 import '../../core/design_system/app_colors.dart';
+import '../admin/admin_form_modal.dart';
 import 'lecturer_attendance_models.dart';
 import 'lecturer_widgets.dart';
+
+(Color, Color, Color) _sessionStatusColors(String status) {
+  return switch (status.toLowerCase()) {
+    'open' => (kLecturerGreen, kLecturerGreen, kLecturerGreenBg),
+    'closed' => (kLecturerRed, kLecturerRed, kLecturerRedBg),
+    _ => (kLecturerYellow, const Color(0xFFB45309), kLecturerYellowBg),
+  };
+}
 
 String _offeringCode(CourseOffering offering) {
   if (offering.schedule.isNotEmpty &&
@@ -615,7 +624,6 @@ class LecturerAttendanceView extends StatefulWidget {
     required this.busy,
     required this.onSelectOffering,
     required this.onSelectSession,
-    required this.onCreateSession,
     required this.onOpenSession,
     required this.onCloseSession,
     required this.onOpenQrDetails,
@@ -632,7 +640,6 @@ class LecturerAttendanceView extends StatefulWidget {
   final bool busy;
   final ValueChanged<CourseOffering> onSelectOffering;
   final ValueChanged<LecturerSessionSummary> onSelectSession;
-  final VoidCallback onCreateSession;
   final VoidCallback onOpenSession;
   final VoidCallback onCloseSession;
   final VoidCallback onOpenQrDetails;
@@ -801,32 +808,31 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
       children: [
         // Offering & Session selector toolbar
         lecturerCard(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.all(20),
           child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 14,
+            runSpacing: 14,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               SizedBox(
-                width: 310,
-                child: DropdownButtonFormField<String>(
-                  initialValue: offering?.id,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Assigned Course Offering',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    isDense: true,
+                width: 340,
+                child: PortalDropdownField<String>(
+                  key: const ValueKey('attendance-offering-dropdown'),
+                  label: 'Assigned Course Offering',
+                  value: offering?.id,
+                  prefixIcon: const Icon(
+                    Icons.menu_book_outlined,
+                    size: 18,
+                    color: AppColors.slate,
                   ),
-                  items: widget.offerings
+                  options: widget.offerings
                       .map(
-                        (o) => DropdownMenuItem(
+                        (o) => PortalDropdownOption<String>(
                           value: o.id,
-                          child: Text(
-                            '${_offeringCode(o)} · ${_offeringName(o)} (${o.groupId})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label:
+                              '${_offeringCode(o)} · ${_offeringName(o)}',
+                          subtitle: 'Group ${o.groupId} · ${o.semesterId}',
+                          badge: o.groupId,
                         ),
                       )
                       .toList(),
@@ -840,28 +846,29 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
               ),
               if (widget.sessions.isNotEmpty)
                 SizedBox(
-                  width: 280,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: session?.sessionId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Attendance Session',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      isDense: true,
+                  width: 310,
+                  child: PortalDropdownField<String>(
+                    key: const ValueKey('attendance-session-dropdown'),
+                    label: 'Attendance Session',
+                    value: session?.sessionId,
+                    prefixIcon: const Icon(
+                      Icons.event_note_outlined,
+                      size: 18,
+                      color: AppColors.slate,
                     ),
-                    items: widget.sessions
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s.sessionId,
-                            child: Text(
-                              '${s.classDate} · ${s.startTime}-${s.endTime} (${s.status.toUpperCase()})',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    options: widget.sessions.map((s) {
+                      final (dot, fg, bg) = _sessionStatusColors(s.status);
+                      return PortalDropdownOption<String>(
+                        value: s.sessionId,
+                        label: '${s.classDate} · ${s.startTime}-${s.endTime}',
+                        subtitle:
+                            '${s.scheduleDay}${s.venue.isNotEmpty ? ' · ${s.venue}' : ''}',
+                        badge: s.status.toUpperCase(),
+                        badgeColor: fg,
+                        badgeBgColor: bg,
+                        leadingDotColor: dot,
+                      );
+                    }).toList(),
                     onChanged: (sid) {
                       if (sid == null) return;
                       final next = widget.sessions.firstWhere(
@@ -872,13 +879,6 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                     },
                   ),
                 ),
-              FilledButton.icon(
-                key: const ValueKey('lecturer-create-session-cta'),
-                style: lecturerPrimaryButtonStyle(),
-                onPressed: widget.busy ? null : widget.onCreateSession,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Create Session'),
-              ),
               if (session?.status == 'created')
                 FilledButton.icon(
                   style: lecturerPrimaryButtonStyle(),
@@ -892,7 +892,7 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                   style: TextButton.styleFrom(
                     backgroundColor: kLecturerRedBg,
                     foregroundColor: kLecturerRed,
-                    minimumSize: const Size(0, 42),
+                    minimumSize: const Size(0, 46),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 10,
@@ -918,7 +918,7 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
         if (session == null)
           lecturerCard(
             child: const Text(
-              'No attendance sessions created for this offering yet. Click "Create Session" above to start one.',
+              'No attendance sessions created for this offering yet. Go to My Courses to start a QR session.',
               style: TextStyle(color: AppColors.slate),
             ),
           )
@@ -973,7 +973,7 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                     const SizedBox(height: 14),
                     Text(
                       session.qrMode == 'dynamic'
-                          ? 'Dynamic QR refreshes every 60s (Stage 4C)'
+                          ? 'Dynamic QR refreshes every 60 seconds'
                           : 'Static QR valid while session is open',
                       style: const TextStyle(
                         color: AppColors.slate,
@@ -1140,7 +1140,7 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                               const SizedBox(height: 6),
                               Text(
                                 isOpen
-                                    ? 'Session is running. Students can scan once Stage 4C live QR is enabled.'
+                                    ? 'Session is active. Students can scan the QR code to record attendance.'
                                     : session.status == 'created'
                                     ? 'Open the session when class begins to accept student scans.'
                                     : 'This attendance session is closed.',
@@ -1281,47 +1281,39 @@ class _LecturerAttendanceViewState extends State<LecturerAttendanceView> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           SizedBox(
-                            width: 240,
+                            width: 260,
                             child: TextField(
                               controller: _searchCtrl,
-                              decoration: InputDecoration(
+                              decoration: adminInputDecoration(
                                 hintText: 'Search by name or student ID...',
                                 prefixIcon: const Icon(Icons.search, size: 18),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                isDense: true,
                               ),
                               onChanged: (_) => setState(() => _pageIndex = 0),
                             ),
                           ),
                           SizedBox(
-                            width: 165,
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _statusFilter,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                isDense: true,
-                              ),
-                              items: const [
-                                DropdownMenuItem(
+                            width: 190,
+                            child: PortalDropdownField<String>(
+                              value: _statusFilter,
+                              options: const [
+                                PortalDropdownOption(
                                   value: 'all',
-                                  child: Text('All Status'),
+                                  label: 'All Status',
                                 ),
-                                DropdownMenuItem(
+                                PortalDropdownOption(
                                   value: 'green',
-                                  child: Text('Location Verified'),
+                                  label: 'Location Verified',
+                                  leadingDotColor: kLecturerGreen,
                                 ),
-                                DropdownMenuItem(
+                                PortalDropdownOption(
                                   value: 'yellow',
-                                  child: Text('Location Not Shared'),
+                                  label: 'Location Not Shared',
+                                  leadingDotColor: kLecturerYellow,
                                 ),
-                                DropdownMenuItem(
+                                PortalDropdownOption(
                                   value: 'red',
-                                  child: Text('No Scan Recorded'),
+                                  label: 'No Scan Recorded',
+                                  leadingDotColor: kLecturerRed,
                                 ),
                               ],
                               onChanged: (v) => setState(() {
@@ -1646,7 +1638,6 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
     required this.onSelectSession,
     required this.onOpenSession,
     required this.onCloseSession,
-    required this.onCreateSession,
     this.onSelectOffering,
     this.onViewAttendance,
     super.key,
@@ -1662,7 +1653,6 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
   final ValueChanged<LecturerSessionSummary> onSelectSession;
   final VoidCallback onOpenSession;
   final VoidCallback onCloseSession;
-  final VoidCallback onCreateSession;
   final VoidCallback? onViewAttendance;
 
   @override
@@ -1673,111 +1663,118 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            OutlinedButton.icon(
-              style: lecturerOutlinedButtonStyle(),
-              onPressed: onBackToDashboard,
-              icon: const Icon(Icons.arrow_back, size: 16),
-              label: const Text('Back to Dashboard'),
-            ),
-            if (offerings.isNotEmpty && onSelectOffering != null)
-              SizedBox(
-                width: 290,
-                child: DropdownButtonFormField<String>(
-                  initialValue: offering?.id,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Subject / Course',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+        lecturerCard(
+          padding: const EdgeInsets.all(18),
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              OutlinedButton.icon(
+                style: lecturerOutlinedButtonStyle().copyWith(
+                  minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+                ),
+                onPressed: onBackToDashboard,
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('Back to Dashboard'),
+              ),
+              if (offerings.isNotEmpty && onSelectOffering != null)
+                SizedBox(
+                  width: 320,
+                  child: PortalDropdownField<String>(
+                    key: const ValueKey('qr-offering-dropdown'),
+                    label: 'Subject / Course',
+                    value: offering?.id,
+                    prefixIcon: const Icon(
+                      Icons.menu_book_outlined,
+                      size: 18,
+                      color: AppColors.slate,
                     ),
-                    isDense: true,
-                  ),
-                  items: offerings
-                      .map(
-                        (o) => DropdownMenuItem(
-                          value: o.id,
-                          child: Text(
-                            '${_offeringCode(o)} · ${_offeringName(o)} (${o.groupId})',
-                            overflow: TextOverflow.ellipsis,
+                    options: offerings
+                        .map(
+                          (o) => PortalDropdownOption<String>(
+                            value: o.id,
+                            label:
+                                '${_offeringCode(o)} · ${_offeringName(o)}',
+                            subtitle: 'Group ${o.groupId} · ${o.semesterId}',
+                            badge: o.groupId,
                           ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (id) {
-                    if (id == null) return;
-                    final next = offerings.firstWhere((o) => o.id == id);
-                    onSelectOffering!(next);
-                  },
+                        )
+                        .toList(),
+                    onChanged: (id) {
+                      if (id == null) return;
+                      final next = offerings.firstWhere((o) => o.id == id);
+                      onSelectOffering!(next);
+                    },
+                  ),
                 ),
-              ),
-            if (sessions.isNotEmpty)
-              SizedBox(
-                width: 300,
-                child: DropdownButtonFormField<String>(
-                  initialValue: session?.sessionId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Session',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+              if (sessions.isNotEmpty)
+                SizedBox(
+                  width: 310,
+                  child: PortalDropdownField<String>(
+                    key: const ValueKey('qr-session-dropdown'),
+                    label: 'Session',
+                    value: session?.sessionId,
+                    prefixIcon: const Icon(
+                      Icons.event_note_outlined,
+                      size: 18,
+                      color: AppColors.slate,
                     ),
-                    isDense: true,
-                  ),
-                  items: sessions
-                      .map(
-                        (s) => DropdownMenuItem(
-                          value: s.sessionId,
-                          child: Text(
-                            '${s.classDate} · ${s.startTime}-${s.endTime} (${s.status.toUpperCase()})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (sid) {
-                    if (sid == null) return;
-                    final next = sessions.firstWhere((s) => s.sessionId == sid);
-                    onSelectSession(next);
-                  },
-                ),
-              ),
-            if (session?.status == 'created')
-              FilledButton.icon(
-                style: lecturerPrimaryButtonStyle(),
-                onPressed: busy ? null : onOpenSession,
-                icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: const Text('Open Session'),
-              ),
-            if (session?.status == 'open')
-              TextButton.icon(
-                key: const ValueKey('qr-top-close-session-btn'),
-                style: TextButton.styleFrom(
-                  backgroundColor: kLecturerRedBg,
-                  foregroundColor: kLecturerRed,
-                  minimumSize: const Size(0, 42),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: kLecturerRedBorder),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    options: sessions.map((s) {
+                      final (dot, fg, bg) = _sessionStatusColors(s.status);
+                      return PortalDropdownOption<String>(
+                        value: s.sessionId,
+                        label: '${s.classDate} · ${s.startTime}-${s.endTime}',
+                        subtitle:
+                            '${s.scheduleDay}${s.venue.isNotEmpty ? ' · ${s.venue}' : ''}',
+                        badge: s.status.toUpperCase(),
+                        badgeColor: fg,
+                        badgeBgColor: bg,
+                        leadingDotColor: dot,
+                      );
+                    }).toList(),
+                    onChanged: (sid) {
+                      if (sid == null) return;
+                      final next = sessions.firstWhere(
+                        (s) => s.sessionId == sid,
+                      );
+                      onSelectSession(next);
+                    },
                   ),
                 ),
-                onPressed: busy ? null : onCloseSession,
-                icon: const Icon(Icons.stop_circle_outlined, size: 17),
-                label: const Text('Close Session'),
-              ),
-          ],
+              if (session?.status == 'created')
+                FilledButton.icon(
+                  style: lecturerPrimaryButtonStyle(),
+                  onPressed: busy ? null : onOpenSession,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('Open Session'),
+                ),
+              if (session?.status == 'open')
+                TextButton.icon(
+                  key: const ValueKey('qr-top-close-session-btn'),
+                  style: TextButton.styleFrom(
+                    backgroundColor: kLecturerRedBg,
+                    foregroundColor: kLecturerRed,
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: const BorderSide(color: kLecturerRedBorder),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: busy ? null : onCloseSession,
+                  icon: const Icon(Icons.stop_circle_outlined, size: 17),
+                  label: const Text('Close Session'),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 18),
         lecturerCard(
@@ -1827,7 +1824,7 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                       Text(
                         session?.status == 'closed'
                             ? 'The QR code has been cleared for ${offering != null ? _offeringCode(offering) : session!.courseOfferingId} (${session!.classDate}, ${session.startTime}-${session.endTime}). Students can no longer scan.'
-                            : 'Start a new attendance session to display a scannable QR code for your class.',
+                            : 'Go to My Courses to start a new attendance session and display a scannable QR code.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.slate,
@@ -1835,33 +1832,19 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                           height: 1.5,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          if (session?.status == 'closed' &&
-                              onViewAttendance != null)
-                            OutlinedButton.icon(
-                              style: lecturerOutlinedButtonStyle(),
-                              onPressed: onViewAttendance,
-                              icon: const Icon(
-                                Icons.people_outline,
-                                size: 17,
-                              ),
-                              label: const Text('Review Student Roster'),
-                            ),
-                          FilledButton.icon(
-                            style: lecturerPrimaryButtonStyle(),
-                            onPressed: offerings.isEmpty
-                                ? null
-                                : onCreateSession,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Start New QR Session'),
+                      if (session?.status == 'closed' &&
+                          onViewAttendance != null) ...[
+                        const SizedBox(height: 22),
+                        OutlinedButton.icon(
+                          style: lecturerOutlinedButtonStyle(),
+                          onPressed: onViewAttendance,
+                          icon: const Icon(
+                            Icons.people_outline,
+                            size: 17,
                           ),
-                        ],
-                      ),
+                          label: const Text('Review Student Roster'),
+                        ),
+                      ],
                     ],
                   ),
                 )
@@ -2033,7 +2016,7 @@ class LecturerQrSessionDetailsView extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Static preview · Live dynamic 60s QR rotation connects in Stage 4C',
+                      'QR Preview · Dynamic 60-second refresh will activate soon',
                       style: TextStyle(color: AppColors.slate, fontSize: 12),
                     ),
                     const SizedBox(height: 28),

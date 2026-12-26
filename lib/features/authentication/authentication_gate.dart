@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/academics/academic_models.dart';
 import '../../core/academics/academic_repository.dart';
 import '../../core/authentication/auth_service.dart';
 import '../../core/authentication/auth_state.dart';
 import '../../core/routing/role_application_shell.dart';
+import '../student/portal/student_portal_repository.dart';
 import '../student/settings/student_settings_controller.dart';
 import 'auth_status_screen.dart';
 import 'login_screen.dart';
@@ -20,6 +22,10 @@ class AuthenticationGate extends StatefulWidget {
     required this.authService,
     required this.academicRepository,
     this.settingsController,
+    this.initialAuthState,
+    this.portalRepository,
+    this.initialTimetable,
+    this.initialTimetableFuture,
     this.statusTransitionDuration = Duration.zero,
     super.key,
   });
@@ -27,6 +33,10 @@ class AuthenticationGate extends StatefulWidget {
   final AuthService authService;
   final AcademicRepository academicRepository;
   final StudentSettingsController? settingsController;
+  final AuthState? initialAuthState;
+  final StudentPortalRepository? portalRepository;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? initialTimetableFuture;
   final Duration statusTransitionDuration;
 
   @override
@@ -36,13 +46,17 @@ class AuthenticationGate extends StatefulWidget {
 class _AuthenticationGateState extends State<AuthenticationGate> {
   StreamSubscription<AuthState>? _subscription;
   Timer? _transitionTimer;
-  AuthState _authState = const AuthLoading();
+  late AuthState _authState;
+  String? _prewarmedStudentUid;
   bool _streamError = false;
   Widget? _transitionScreen;
 
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialAuthState;
+    _authState = initial ?? const AuthLoading();
+    _prewarmedStudentUid = initial is Authenticated ? initial.user.uid : null;
     _subscribeToAuth();
   }
 
@@ -52,7 +66,9 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
     if (oldWidget.authService != widget.authService) {
       _transitionTimer?.cancel();
       _transitionScreen = null;
-      _authState = const AuthLoading();
+      final initial = widget.initialAuthState;
+      _authState = initial ?? const AuthLoading();
+      _prewarmedStudentUid = initial is Authenticated ? initial.user.uid : null;
       _streamError = false;
       _subscribeToAuth();
     }
@@ -88,6 +104,10 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
     }
 
     setState(() {
+      if (nextState is! Authenticated ||
+          nextState.user.uid != _prewarmedStudentUid) {
+        _prewarmedStudentUid = null;
+      }
       _authState = nextState;
       _streamError = false;
       _transitionScreen = transition;
@@ -119,12 +139,19 @@ class _AuthenticationGateState extends State<AuthenticationGate> {
     } else {
       final state = _authState;
       if (state is Authenticated) {
+        final usePrewarmed =
+            _prewarmedStudentUid != null &&
+            state.user.uid == _prewarmedStudentUid;
         childKey = ValueKey('gate-auth-${state.user.uid}');
         activeChild = RoleApplicationShell(
           user: state.user,
           authService: widget.authService,
           academicRepository: widget.academicRepository,
           settingsController: widget.settingsController,
+          portalRepository: usePrewarmed ? widget.portalRepository : null,
+          initialTimetable: usePrewarmed ? widget.initialTimetable : null,
+          initialTimetableFuture:
+              usePrewarmed ? widget.initialTimetableFuture : null,
         );
       } else if (state is Unauthenticated) {
         childKey = const ValueKey('gate-unauthenticated');

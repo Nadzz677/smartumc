@@ -288,7 +288,7 @@ class LecturerQrPreviewFrame extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Stage 4C Preview',
+                  'QR Preview',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.ink,
@@ -297,7 +297,7 @@ class LecturerQrPreviewFrame extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Live QR connects next',
+                  'Live scanning coming soon',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.slate,

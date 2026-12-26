@@ -178,7 +178,7 @@ class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
         maxWidth: 460,
         onSubmit: () => Navigator.pop(ctx, true),
         child: const Text(
-          'This action removes the record from Cloud Firestore and logs an administrative audit entry. Active dependencies (such as enrolled students) are protected automatically.',
+          'This permanently deletes the record and saves an activity log entry. Records linked to active enrollments are protected automatically.',
           style: TextStyle(color: Color(0xFF334155), fontSize: 14, height: 1.5),
         ),
       ),
@@ -342,7 +342,7 @@ class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
                     DataColumn(label: Text('Lecturer Name')),
                     DataColumn(label: Text('Staff ID')),
                     DataColumn(label: Text('Department')),
-                    DataColumn(label: Text('Login Alias')),
+                    DataColumn(label: Text('Login Email')),
                     DataColumn(label: Text('Status')),
                     DataColumn(label: Text('Actions')),
                   ],
@@ -1034,14 +1034,14 @@ class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
             ),
             const SizedBox(height: 16),
             AdminLabeledField(
-              label: 'Initial Synthetic Password',
+              label: 'Initial Password',
               requiredField: true,
               child: TextField(
                 controller: pwCtrl,
                 decoration: adminInputDecoration(
                   hintText: 'Minimum 6 characters',
                   helperText:
-                      'Stored only in Firebase Authentication, never in Firestore.',
+                      'Saved securely for sign-in and never displayed again.',
                 ),
               ),
             ),
@@ -1505,7 +1505,7 @@ class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
           return AdminFormModal(
             title: isEdit ? 'Edit Announcement' : 'New Announcement',
             subtitle:
-                'Published announcements sync immediately to the Student app Events tab.',
+                'Published announcements appear right away in the Student app Events tab.',
             icon: Icons.campaign_outlined,
             primaryLabel: isEdit ? 'Save Changes' : 'Publish Announcement',
             maxWidth: 660,
@@ -1657,7 +1657,7 @@ class _AdminPortalSectionViewState extends State<AdminPortalSectionView> {
                 AdminFormSection(
                   title: 'Document Attachment (Optional)',
                   subtitle:
-                      'Upload a PDF or image (max 700 KB) for inline preview in the Student app.',
+                      'Upload a PDF or image (max 700 KB) that students can preview in the app.',
                   icon: Icons.attach_file,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

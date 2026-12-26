@@ -43,6 +43,213 @@ InputDecoration adminInputDecoration({
   );
 }
 
+/// Option metadata for [PortalDropdownField].
+class PortalDropdownOption<T> {
+  const PortalDropdownOption({
+    required this.value,
+    required this.label,
+    this.subtitle,
+    this.badge,
+    this.badgeColor,
+    this.badgeBgColor,
+    this.leadingDotColor,
+  });
+
+  final T value;
+  final String label;
+  final String? subtitle;
+  final String? badge;
+  final Color? badgeColor;
+  final Color? badgeBgColor;
+  final Color? leadingDotColor;
+}
+
+/// Modern portal dropdown matching [adminInputDecoration] with a clean rounded
+/// popup menu, optional status dots, badges, subtitles, and selected checkmarks.
+class PortalDropdownField<T> extends StatelessWidget {
+  const PortalDropdownField({
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.label,
+    this.hintText,
+    this.prefixIcon,
+    this.fillColor = kPortalInputFill,
+    this.menuMaxHeight = 340,
+    super.key,
+  });
+
+  final T? value;
+  final List<PortalDropdownOption<T>> options;
+  final ValueChanged<T?>? onChanged;
+  final String? label;
+  final String? hintText;
+  final Widget? prefixIcon;
+  final Color fillColor;
+  final double menuMaxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final dropdown = DropdownButtonFormField<T>(
+      key: ValueKey<T?>(value),
+      initialValue: value,
+      isExpanded: true,
+      itemHeight: null,
+      dropdownColor: AppColors.white,
+      borderRadius: BorderRadius.circular(14),
+      elevation: 6,
+      menuMaxHeight: menuMaxHeight,
+      hint: hintText != null
+          ? Text(
+              hintText!,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+            )
+          : null,
+      icon: const Icon(
+        Icons.keyboard_arrow_down_rounded,
+        size: 20,
+        color: AppColors.slate,
+      ),
+      style: const TextStyle(
+        color: AppColors.ink,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: adminInputDecoration(
+        prefixIcon: prefixIcon,
+        fillColor: fillColor,
+      ),
+      selectedItemBuilder: (context) => options
+          .map(
+            (opt) => Align(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  if (opt.leadingDotColor != null) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: opt.leadingDotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      opt.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      items: options.map((opt) {
+        final isSelected = opt.value == value;
+        return DropdownMenuItem<T>(
+          value: opt.value,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Row(
+              children: [
+                if (opt.leadingDotColor != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: opt.leadingDotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        opt.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isSelected
+                              ? kPortalPrimaryBlue
+                              : AppColors.ink,
+                          fontSize: 13.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                      if (opt.subtitle != null &&
+                          opt.subtitle!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          opt.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.slate,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (opt.badge != null && opt.badge!.trim().isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: opt.badgeBgColor ?? const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      opt.badge!,
+                      style: TextStyle(
+                        color: opt.badgeColor ?? kPortalPrimaryBlue,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isSelected) ...[
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: kPortalPrimaryBlue,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+      onChanged: onChanged,
+    );
+
+    if (label == null || label!.trim().isEmpty) return dropdown;
+    return AdminLabeledField(label: label!, child: dropdown);
+  }
+}
+
 /// Top-aligned field label + child wrapper so fields never feel cramped.
 class AdminLabeledField extends StatelessWidget {
   const AdminLabeledField({

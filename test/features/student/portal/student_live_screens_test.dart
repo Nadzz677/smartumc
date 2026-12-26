@@ -144,6 +144,77 @@ void main() {
     expect(find.text('Midterm Exam Schedule'), findsNothing);
   });
 
+  testWidgets(
+    'EventsScreen keeps Club Bulletins top-aligned during tab switch animation',
+    (tester) async {
+      final repo = _FakeStudentPortalRepository(
+        bulletins: const [
+          StudentBulletin(
+            id: 'u1',
+            title: 'Semester Opening Briefing',
+            body:
+                'All Diploma in Information Technology students are required to attend the orientation briefing.',
+            category: 'academic',
+            audience: 'all',
+            authorLabel: 'Academic Affairs Office',
+            publishDate: '2026-12-25',
+            eventDate: '28 December 2026',
+            eventTime: '9:00 AM - 11:00 AM',
+            eventVenue: 'Auditorium USAS, Block A',
+            eventDeadline: '27 December 2026',
+            attachmentName: 'Briefing Schedule.pdf',
+            attachmentType: 'pdf',
+            attachmentMimeType: 'application/pdf',
+            hasInlineAttachment: true,
+          ),
+          StudentBulletin(
+            id: 'u2',
+            title: 'Extended Library Operating Hours',
+            body:
+                'The main library will remain open until midnight throughout the assessment period.',
+            category: 'university',
+            audience: 'all',
+            authorLabel: 'USAS Main Library',
+            publishDate: '2026-12-24',
+            eventDate: '30 December 2026',
+            eventVenue: 'Main Library Level 2',
+          ),
+          StudentBulletin(
+            id: 'c1',
+            title: 'Coding Club Hackathon',
+            body: 'Form teams of 3 before Friday.',
+            category: 'club',
+            audience: 'students',
+            authorLabel: 'IT Club',
+            publishDate: '2026-12-25',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: EventsScreen(repository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Club Bulletins'));
+      // Advance into the middle of the 220ms AnimatedSwitcher transition.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final midTop = tester.getTopLeft(find.text('Coding Club Hackathon')).dy;
+
+      await tester.pumpAndSettle();
+      final settledTop = tester
+          .getTopLeft(find.text('Coding Club Hackathon'))
+          .dy;
+
+      expect(midTop, closeTo(settledTop, 1.0));
+    },
+  );
+
   testWidgets('StudentProfileScreen displays live Admin-edited profile details and avatar photo', (
     tester,
   ) async {

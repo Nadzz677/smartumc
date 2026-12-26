@@ -7,15 +7,19 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'core/academics/academic_models.dart';
 import 'core/academics/academic_repository.dart';
 import 'core/academics/firebase_academic_repository.dart';
 import 'core/authentication/auth_service.dart';
+import 'core/authentication/auth_state.dart';
 import 'core/authentication/firebase_auth_repository.dart';
+import 'core/constants/user_role.dart';
 import 'core/design_system/app_colors.dart';
 import 'core/design_system/app_theme.dart';
 import 'core/design_system/widgets/login_background.dart';
 import 'features/authentication/authentication_gate.dart';
 import 'features/authentication/splash_screen.dart';
+import 'features/student/portal/student_portal_repository.dart';
 import 'features/student/settings/student_settings_controller.dart';
 import 'firebase_options.dart';
 
@@ -107,31 +111,94 @@ class SmartUMCBootstrapApp extends StatefulWidget {
   State<SmartUMCBootstrapApp> createState() => _SmartUMCBootstrapAppState();
 }
 
+class _BootstrapData {
+  const _BootstrapData({
+    required this.authService,
+    required this.academicRepository,
+    required this.initialAuthState,
+    this.portalRepository,
+    this.initialTimetable,
+    this.initialTimetableFuture,
+  });
+
+  final AuthService authService;
+  final AcademicRepository academicRepository;
+  final AuthState initialAuthState;
+  final FirebaseStudentPortalRepository? portalRepository;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? initialTimetableFuture;
+}
+
 class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
   final StudentSettingsController _settingsController =
       StudentSettingsController();
 
-  ({AuthService authService, AcademicRepository academicRepository})? _services;
+  _BootstrapData? _bootstrapData;
   bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_settingsController.loadPreferences());
     unawaited(_bootstrap());
   }
 
   Future<void> _bootstrap() async {
+    final minSplash = Future<void>.delayed(
+      kIsWeb ? Duration.zero : const Duration(milliseconds: 2400),
+    );
+    final prefsFuture = _settingsController.loadPreferences();
+
     try {
-      final backendFuture = _initializeBackend();
-      await Future.wait<void>([
-        backendFuture.then((_) {}),
-        Future<void>.delayed(const Duration(milliseconds: 2400)),
-      ]);
-      final services = await backendFuture;
-      if (!mounted) return;
+      final services = await _initializeBackend();
+      AuthState initialAuthState;
+      try {
+        initialAuthState = await services.authService.authStateChanges.first;
+      } catch (_) {
+        initialAuthState = const AuthFailure(
+          'Unable to verify your account. Please try again.',
+        );
+      }
+
+      FirebaseStudentPortalRepository? portalRepository;
+      AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+      Future<AcademicLoadState<List<TimetableEntry>>>? timetableFuture;
+
+      if (initialAuthState is Authenticated &&
+          initialAuthState.user.role == UserRole.student) {
+        portalRepository = FirebaseStudentPortalRepository()
+          ..prewarm(initialAuthState.user.uid);
+        final rawTimetableFuture = services.academicRepository
+            .getStudentTimetable()
+            .then((state) {
+              initialTimetable = state;
+              return state;
+            });
+        timetableFuture = rawTimetableFuture;
+        await Future.wait<void>([
+          minSplash,
+          prefsFuture,
+          rawTimetableFuture
+              .then<void>((_) {})
+              .timeout(const Duration(seconds: 4), onTimeout: () {}),
+        ]);
+      } else {
+        await Future.wait<void>([minSplash, prefsFuture]);
+      }
+
+      if (!mounted) {
+        portalRepository?.dispose();
+        return;
+      }
+      _bootstrapData?.portalRepository?.dispose();
       setState(() {
-        _services = services;
+        _bootstrapData = _BootstrapData(
+          authService: services.authService,
+          academicRepository: services.academicRepository,
+          initialAuthState: initialAuthState,
+          portalRepository: portalRepository,
+          initialTimetable: initialTimetable,
+          initialTimetableFuture: timetableFuture,
+        );
         _failed = false;
       });
     } catch (_) {
@@ -142,6 +209,8 @@ class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
 
   @override
   void dispose() {
+    _bootstrapData?.portalRepository?.dispose();
+    _bootstrapData = null;
     _settingsController.dispose();
     super.dispose();
   }
@@ -151,14 +220,18 @@ class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
     return AnimatedBuilder(
       animation: _settingsController,
       builder: (context, _) {
-        final services = _services;
+        final data = _bootstrapData;
         final Widget home;
-        if (services != null) {
+        if (data != null) {
           home = AuthenticationGate(
             key: const ValueKey('bootstrap-ready'),
-            authService: services.authService,
-            academicRepository: services.academicRepository,
+            authService: data.authService,
+            academicRepository: data.academicRepository,
             settingsController: _settingsController,
+            initialAuthState: data.initialAuthState,
+            portalRepository: data.portalRepository,
+            initialTimetable: data.initialTimetable,
+            initialTimetableFuture: data.initialTimetableFuture,
             statusTransitionDuration: Duration.zero,
           );
         } else if (_failed) {

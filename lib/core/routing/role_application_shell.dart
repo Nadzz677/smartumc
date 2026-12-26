@@ -4,8 +4,10 @@ import '../../features/admin/admin_repository.dart';
 import '../../features/admin/super_admin_web_application.dart';
 import '../../features/lecturer/lecturer_attendance_repository.dart';
 import '../../features/lecturer/lecturer_web_application.dart';
+import '../../features/student/portal/student_portal_repository.dart';
 import '../../features/student/settings/student_settings_controller.dart';
 import '../../features/student/student_application.dart';
+import '../academics/academic_models.dart';
 import '../academics/academic_repository.dart';
 import '../authentication/auth_service.dart';
 import '../authentication/auth_user.dart';
@@ -22,6 +24,9 @@ class RoleApplicationShell extends StatelessWidget {
     required this.authService,
     required this.academicRepository,
     this.settingsController,
+    this.portalRepository,
+    this.initialTimetable,
+    this.initialTimetableFuture,
     this.adminRepository,
     this.lecturerAttendanceRepository,
     super.key,
@@ -31,6 +36,9 @@ class RoleApplicationShell extends StatelessWidget {
   final AuthService authService;
   final AcademicRepository academicRepository;
   final StudentSettingsController? settingsController;
+  final StudentPortalRepository? portalRepository;
+  final AcademicLoadState<List<TimetableEntry>>? initialTimetable;
+  final Future<AcademicLoadState<List<TimetableEntry>>>? initialTimetableFuture;
   final AdminRepository? adminRepository;
   final LecturerAttendanceRepository? lecturerAttendanceRepository;
 
@@ -41,6 +49,9 @@ class RoleApplicationShell extends StatelessWidget {
         user: user,
         authService: authService,
         academicRepository: academicRepository,
+        portalRepository: portalRepository,
+        initialTimetable: initialTimetable,
+        initialTimetableFuture: initialTimetableFuture,
         settingsController: settingsController,
       ),
       UserRole.lecturer => LecturerWebApplication(
