@@ -17,4 +17,5 @@ abstract final class StudentRoutes {
   static const about = '/settings/about';
   static const notifications = '/settings/notifications';
   static const contactAdministrator = '/settings/contact-administrator';
+  static const reportProblem = '/settings/report-problem';
 }

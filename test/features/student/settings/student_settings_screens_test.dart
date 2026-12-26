@@ -346,6 +346,7 @@ void main() {
       AppearanceScreen(controller: controller),
       LocationPrivacyScreen(controller: controller),
       HelpSupportScreen(controller: controller),
+      ReportProblemScreen(controller: controller),
       const ContactAdministratorScreen(),
     ]) {
       await pumpSubPage(

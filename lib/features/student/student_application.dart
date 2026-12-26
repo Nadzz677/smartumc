@@ -342,12 +342,18 @@ class _StudentApplicationState extends State<StudentApplication> {
         studentUid: widget.user.uid,
         onContactAdministrator: () => _push(StudentRoutes.contactAdministrator),
         onOpenSecurityPassword: () => _push(StudentRoutes.securityPassword),
+        onReportProblem: () => _push(StudentRoutes.reportProblem),
       ),
       StudentRoutes.about => const AboutScreen(),
       StudentRoutes.notifications => NotificationsScreen(
         controller: _settingsController,
       ),
       StudentRoutes.contactAdministrator => const ContactAdministratorScreen(),
+      StudentRoutes.reportProblem => ReportProblemScreen(
+        controller: _settingsController,
+        portalRepository: _portalRepository,
+        onDone: _pop,
+      ),
       _ => const UnknownStudentScreen(),
     };
   }

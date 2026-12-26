@@ -11,6 +11,7 @@ import '../attendance/attendance_location_service.dart';
 import '../portal/student_portal_models.dart';
 import '../portal/student_portal_repository.dart';
 import '../student_routes.dart';
+import '../widgets/student_page_scaffold.dart';
 import 'student_settings_controller.dart';
 import 'student_settings_widgets.dart';
 
@@ -964,6 +965,7 @@ class HelpSupportScreen extends StatelessWidget {
     this.controller,
     this.onContactAdministrator,
     this.onOpenSecurityPassword,
+    this.onReportProblem,
     this.portalRepository,
     this.studentUid,
     super.key,
@@ -972,58 +974,45 @@ class HelpSupportScreen extends StatelessWidget {
   final StudentSettingsController? controller;
   final VoidCallback? onContactAdministrator;
   final VoidCallback? onOpenSecurityPassword;
+  final VoidCallback? onReportProblem;
   final StudentPortalRepository? portalRepository;
   final String? studentUid;
 
-  Future<void> _openReportProblemSheet(BuildContext context) async {
-    final result = await showModalBottomSheet<({String category, String description})>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surfaceOf(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => const _ReportProblemSheet(),
-    );
-
-    if (result == null) return;
-
-    controller?.recordIssueReport(
-      category: result.category,
-      description: result.description,
-    );
-
-    final repo = portalRepository;
-    if (repo == null) {
-      if (context.mounted) {
-        _showSnack(
-          context,
-          'Report saved locally. Online issue submission is not connected yet.',
-        );
-      }
+  void _openReportProblem(BuildContext context) {
+    if (onReportProblem != null) {
+      onReportProblem!();
       return;
     }
-
-    try {
-      final ticketCode = await repo.submitSupportTicket(
-        subject: '${result.category} issue',
-        description: result.description,
-        category: result.category,
-      );
-      if (context.mounted) {
-        _showSnack(
-          context,
-          'Support ticket submitted ($ticketCode). Campus IT will review it.',
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        _showSnack(
-          context,
-          'Unable to submit support ticket right now. Please try again.',
-        );
-      }
-    }
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (routeContext, _, _) => StudentNavigationScope(
+          onBack: () => Navigator.of(routeContext).pop(),
+          child: ReportProblemScreen(
+            controller: controller,
+            portalRepository: portalRepository,
+            onDone: () => Navigator.of(routeContext).pop(),
+          ),
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -1211,7 +1200,7 @@ class HelpSupportScreen extends StatelessWidget {
                   key: const ValueKey('help-report-technical-problem'),
                   icon: LucideIcons.wrench,
                   title: 'Report a Technical Problem',
-                  onTap: () => _openReportProblemSheet(context),
+                  onTap: () => _openReportProblem(context),
                 ),
               ],
             ),
@@ -1566,17 +1555,57 @@ class ContactAdministratorScreen extends StatelessWidget {
   }
 }
 
-class _ReportProblemSheet extends StatefulWidget {
-  const _ReportProblemSheet();
+/// Dedicated full-screen page for students to report a technical problem
+/// with a visual [ShadSelect] category picker and spacious description input.
+class ReportProblemScreen extends StatefulWidget {
+  const ReportProblemScreen({
+    this.controller,
+    this.portalRepository,
+    this.onDone,
+    super.key,
+  });
+
+  final StudentSettingsController? controller;
+  final StudentPortalRepository? portalRepository;
+  final VoidCallback? onDone;
 
   @override
-  State<_ReportProblemSheet> createState() => _ReportProblemSheetState();
+  State<ReportProblemScreen> createState() => _ReportProblemScreenState();
 }
 
-class _ReportProblemSheetState extends State<_ReportProblemSheet> {
+class _ReportProblemScreenState extends State<ReportProblemScreen> {
+  static const _categories = <({String value, String subtitle, IconData icon})>[
+    (
+      value: 'QR Attendance',
+      subtitle: 'Scanning, camera, or location check-in',
+      icon: LucideIcons.qrCode,
+    ),
+    (
+      value: 'Timetable',
+      subtitle: 'Class times, venues, or subjects',
+      icon: LucideIcons.calendarDays,
+    ),
+    (
+      value: 'Login & Account',
+      subtitle: 'Sign-in, profile, or password access',
+      icon: LucideIcons.shield,
+    ),
+    (
+      value: 'Quick Links',
+      subtitle: 'Student portal or LMS links',
+      icon: LucideIcons.externalLink,
+    ),
+    (
+      value: 'Other',
+      subtitle: 'General app issue or feedback',
+      icon: LucideIcons.circleHelp,
+    ),
+  ];
+
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
   String _category = 'QR Attendance';
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -1584,112 +1613,335 @@ class _ReportProblemSheetState extends State<_ReportProblemSheet> {
     super.dispose();
   }
 
+  ({String value, String subtitle, IconData icon}) _categoryMeta(String value) {
+    return _categories.firstWhere(
+      (c) => c.value == value,
+      orElse: () => _categories.first,
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    final description = _descriptionController.text.trim();
+    widget.controller?.recordIssueReport(
+      category: _category,
+      description: description,
+    );
+
+    final repo = widget.portalRepository;
+    if (repo == null) {
+      if (mounted) {
+        _showSnack(
+          context,
+          'Report saved locally. Online issue submission is not connected yet.',
+        );
+        widget.onDone?.call();
+      }
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final ticketCode = await repo.submitSupportTicket(
+        subject: '$_category issue',
+        description: description,
+        category: _category,
+      );
+      if (mounted) {
+        _showSnack(
+          context,
+          'Support ticket submitted ($ticketCode). Campus IT will review it.',
+        );
+        widget.onDone?.call();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        _showSnack(
+          context,
+          'Unable to submit support ticket right now. Please try again.',
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 24,
-        ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Report a Technical Problem',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkOf(context),
-                ),
+    final isDark = AppColors.isDark(context);
+    final ink = AppColors.inkOf(context);
+    final muted = AppColors.mutedOf(context);
+    final accent = AppColors.accentOf(context);
+    final border = AppColors.borderOf(context);
+
+    return SettingsScaffold(
+      screenKey: const ValueKey('student-screen-report-technical-problem'),
+      title: 'Report a Technical Problem',
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Let campus IT know what went wrong so we can fix it quickly.',
+              style: TextStyle(fontSize: 14, color: muted, height: 1.45),
+            ),
+            const SizedBox(height: 16),
+            const SettingsSectionLabel('Issue details'),
+            const SizedBox(height: 10),
+            ShadCard(
+              padding: const EdgeInsets.all(18),
+              radius: BorderRadius.circular(20),
+              backgroundColor: AppColors.surfaceOf(context),
+              border: ShadBorder.all(
+                color: isDark
+                    ? AppColors.darkBorder
+                    : border.withValues(alpha: 0.8),
+                width: 1,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Describe the issue you encountered in the student app.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.mutedOf(context),
-                ),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'QR Attendance',
-                    child: Text('QR Attendance'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Timetable',
-                    child: Text('Timetable'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Login & Account',
-                    child: Text('Login & Account'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Quick Links',
-                    child: Text('Quick Links'),
-                  ),
-                  DropdownMenuItem(value: 'Other', child: Text('Other')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _category = value);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const ValueKey('report-problem-description'),
-                controller: _descriptionController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Problem description',
-                  hintText: 'What happened and which screen were you on?',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a short description.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              Row(
+              shadows: isDark
+                  ? const []
+                  : [
+                      BoxShadow(
+                        color: AppColors.ink.withValues(alpha: 0.05),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
+                  Text(
+                    'Problem Category',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      key: const ValueKey('report-problem-submit'),
-                      onPressed: () {
-                        if (!_formKey.currentState!.validate()) return;
-                        Navigator.pop(context, (
-                          category: _category,
-                          description: _descriptionController.text,
-                        ));
+                  const SizedBox(height: 8),
+                  LayoutBuilder(
+                    builder: (context, constraints) => ShadSelect<String>(
+                      key: const ValueKey('report-problem-category'),
+                      initialValue: _category,
+                      minWidth: constraints.maxWidth,
+                      maxWidth: constraints.maxWidth,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: ShadDecoration(
+                        color: AppColors.paleSurfaceOf(context),
+                        border: ShadBorder.all(
+                          color: border,
+                          width: 1,
+                          radius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      trailing: Icon(
+                        LucideIcons.chevronDown,
+                        size: 18,
+                        color: muted,
+                      ),
+                      selectedOptionBuilder: (context, value) {
+                        final meta = _categoryMeta(value);
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceOf(context),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Icon(meta.icon, size: 16, color: accent),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                meta.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
                       },
-                      child: const Text('Submit'),
+                      options: _categories.map((cat) {
+                        return ShadOption<String>(
+                          value: cat.value,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: AppColors.paleSurfaceOf(context),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Icon(cat.icon, size: 16, color: accent),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      cat.value,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      cat.subtitle,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _category = value);
+                        }
+                      },
                     ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Problem Description',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const ValueKey('report-problem-description'),
+                    controller: _descriptionController,
+                    minLines: 5,
+                    maxLines: 8,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 14, color: ink, height: 1.45),
+                    decoration: InputDecoration(
+                      hintText:
+                          'Describe what happened, which screen you were on, and any error message you saw...',
+                      alignLabelWithHint: true,
+                      filled: true,
+                      fillColor: AppColors.paleSurfaceOf(context),
+                      contentPadding: const EdgeInsets.all(14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: accent, width: 1.5),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Please enter a short description.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Your report will appear under My Support Tickets once submitted.',
+                    style: TextStyle(fontSize: 12, color: muted, height: 1.4),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            ShadButton(
+              key: const ValueKey('report-problem-submit'),
+              width: double.infinity,
+              height: 48,
+              enabled: !_submitting,
+              backgroundColor: AppColors.brandCyan,
+              hoverBackgroundColor: AppColors.actionBlue,
+              foregroundColor: AppColors.white,
+              decoration: ShadDecoration(
+                border: ShadBorder.all(
+                  color: Colors.transparent,
+                  width: 0,
+                  radius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _submit,
+              leading: _submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(LucideIcons.send, size: 16, color: Colors.white),
+              child: Text(
+                _submitting ? 'Submitting...' : 'Submit Report',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (widget.onDone != null) ...[
+              const SizedBox(height: 10),
+              ShadButton.outline(
+                width: double.infinity,
+                height: 46,
+                enabled: !_submitting,
+                foregroundColor: ink,
+                decoration: ShadDecoration(
+                  border: ShadBorder.all(
+                    color: border,
+                    width: 1,
+                    radius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: widget.onDone,
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );

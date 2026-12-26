@@ -26,7 +26,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
+      fontFamily: 'PlusJakartaSans',
       colorScheme: colorScheme,
       extensions: const <ThemeExtension<dynamic>>[SmartUmcColors.light],
       scaffoldBackgroundColor: AppColors.background,
@@ -169,7 +169,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
+      fontFamily: 'PlusJakartaSans',
       colorScheme: colorScheme,
       extensions: const <ThemeExtension<dynamic>>[SmartUmcColors.dark],
       scaffoldBackgroundColor: AppColors.darkBackground,
@@ -314,7 +314,7 @@ abstract final class AppTheme {
       ring: AppColors.brandCyan,
     ),
     radius: BorderRadius.circular(14),
-    textTheme: ShadTextTheme(family: 'Inter'),
+    textTheme: ShadTextTheme(family: 'PlusJakartaSans'),
   );
 
   /// SmartUMC dark [ShadThemeData] mapped to [SmartUmcColors.dark] tokens.
@@ -342,7 +342,7 @@ abstract final class AppTheme {
       ring: AppColors.darkCyan,
     ),
     radius: BorderRadius.circular(14),
-    textTheme: ShadTextTheme(family: 'Inter'),
+    textTheme: ShadTextTheme(family: 'PlusJakartaSans'),
   );
 
   /// Bridges [MaterialApp] light/dark/system brightness into [ShadAnimatedTheme]
