@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
 
+/// Base bottom scroll clearance above the floating QR navigation bar.
+const double kStudentFloatingNavClearance = 116.0;
+
+/// Safe bottom scroll padding combining [kStudentFloatingNavClearance] with any
+/// device gesture-bar inset so bottom cards and buttons never clip behind the
+/// floating QR navigation bar.
+double studentBottomScrollPadding(BuildContext context) =>
+    kStudentFloatingNavClearance + MediaQuery.paddingOf(context).bottom;
+
 class StudentPageScaffold extends StatelessWidget {
   const StudentPageScaffold({
     required this.title,

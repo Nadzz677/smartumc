@@ -300,7 +300,12 @@ class _EventsScreenState extends State<EventsScreen> {
     return StudentPageScaffold(
       title: 'Events',
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+        padding: EdgeInsets.fromLTRB(
+          0,
+          AppSpacing.md,
+          0,
+          studentBottomScrollPadding(context),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -973,16 +978,23 @@ class UnknownStudentScreen extends StatelessWidget {
   );
 }
 
-Widget _scroll(List<Widget> children) => SingleChildScrollView(
-  padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var i = 0; i < children.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpacing.md),
-        children[i],
+Widget _scroll(List<Widget> children) => Builder(
+  builder: (context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      0,
+      AppSpacing.md,
+      0,
+      studentBottomScrollPadding(context),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.md),
+          children[i],
+        ],
       ],
-    ],
+    ),
   ),
 );
 

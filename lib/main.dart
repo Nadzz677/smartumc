@@ -293,6 +293,7 @@ class _SmartUMCBootstrapAppState extends State<SmartUMCBootstrapApp> {
           themeMode: _settingsController.themeMode,
           themeAnimationDuration: const Duration(milliseconds: 350),
           themeAnimationCurve: Curves.easeInOutCubic,
+          builder: AppTheme.shadBuilder,
           home: AnimatedSwitcher(
             duration: const Duration(milliseconds: 350),
             switchInCurve: Curves.easeOutCubic,
@@ -357,6 +358,7 @@ class _SmartUMCAppState extends State<SmartUMCApp> {
           themeMode: _settingsController.themeMode,
           themeAnimationDuration: const Duration(milliseconds: 350),
           themeAnimationCurve: Curves.easeInOutCubic,
+          builder: AppTheme.shadBuilder,
           home: AuthenticationGate(
             authService: widget.authService,
             academicRepository: widget.academicRepository,

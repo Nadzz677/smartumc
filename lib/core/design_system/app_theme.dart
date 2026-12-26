@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'app_colors.dart';
 import 'app_radii.dart';
@@ -285,6 +286,74 @@ abstract final class AppTheme {
         ),
       ),
       dividerColor: AppColors.darkBorder,
+    );
+  }
+
+  /// SmartUMC light [ShadThemeData] mapped to [SmartUmcColors.light] tokens.
+  static ShadThemeData get shadLight => ShadThemeData(
+    brightness: Brightness.light,
+    colorScheme: const ShadSlateColorScheme.light(
+      background: AppColors.background,
+      foreground: AppColors.ink,
+      card: AppColors.white,
+      cardForeground: AppColors.ink,
+      popover: AppColors.white,
+      popoverForeground: AppColors.ink,
+      primary: AppColors.actionBlue,
+      primaryForeground: AppColors.white,
+      secondary: AppColors.paleBlue,
+      secondaryForeground: AppColors.navy,
+      muted: Color(0xFFF1F5F9),
+      mutedForeground: AppColors.slate,
+      accent: AppColors.paleBlue,
+      accentForeground: AppColors.brandCyan,
+      destructive: Color(0xFFDC2626),
+      destructiveForeground: AppColors.white,
+      border: AppColors.progressTrack,
+      input: AppColors.paleBlueBorder,
+      ring: AppColors.brandCyan,
+    ),
+    radius: BorderRadius.circular(14),
+    textTheme: ShadTextTheme(family: 'Inter'),
+  );
+
+  /// SmartUMC dark [ShadThemeData] mapped to [SmartUmcColors.dark] tokens.
+  static ShadThemeData get shadDark => ShadThemeData(
+    brightness: Brightness.dark,
+    colorScheme: const ShadSlateColorScheme.dark(
+      background: AppColors.darkBackground,
+      foreground: AppColors.darkInk,
+      card: AppColors.darkSurface,
+      cardForeground: AppColors.darkInk,
+      popover: AppColors.darkSurface,
+      popoverForeground: AppColors.darkInk,
+      primary: AppColors.darkCyan,
+      primaryForeground: AppColors.darkBackground,
+      secondary: AppColors.darkSurfaceElevated,
+      secondaryForeground: AppColors.darkInk,
+      muted: AppColors.darkSurfaceElevated,
+      mutedForeground: AppColors.darkMuted,
+      accent: AppColors.darkSurfaceElevated,
+      accentForeground: AppColors.darkCyan,
+      destructive: Color(0xFFEF4444),
+      destructiveForeground: AppColors.white,
+      border: AppColors.darkBorder,
+      input: AppColors.darkBorder,
+      ring: AppColors.darkCyan,
+    ),
+    radius: BorderRadius.circular(14),
+    textTheme: ShadTextTheme(family: 'Inter'),
+  );
+
+  /// Bridges [MaterialApp] light/dark/system brightness into [ShadAnimatedTheme]
+  /// so Material and `shadcn_ui` widgets transition in unison at 60 fps.
+  static Widget shadBuilder(BuildContext context, Widget? child) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ShadAnimatedTheme(
+      data: isDark ? shadDark : shadLight,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOutCubic,
+      child: child ?? const SizedBox.shrink(),
     );
   }
 }
