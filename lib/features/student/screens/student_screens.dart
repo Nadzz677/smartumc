@@ -33,7 +33,7 @@ class ActivitiesScreen extends StatelessWidget {
           style: TextStyle(color: AppColors.mutedOf(context), fontSize: 14),
         ),
         _LinkCard(
-          icon: Icons.calendar_today_outlined,
+          icon: LucideIcons.calendarDays,
           iconBackground: isDark
               ? const Color(0xFF172B44)
               : const Color(0xFFEFF6FF),
@@ -41,9 +41,12 @@ class ActivitiesScreen extends StatelessWidget {
           title: 'My Class Schedule',
           subtitle: 'View your daily and weekly timetable',
           onTap: () => onOpen(StudentRoutes.timetable),
-        ),
+        )
+            .animate()
+            .fadeIn(duration: 180.ms, curve: Curves.easeOutCubic)
+            .slideY(begin: 0.03, end: 0, duration: 180.ms),
         _LinkCard(
-          icon: Icons.bar_chart_rounded,
+          icon: LucideIcons.chartBar,
           iconBackground: isDark
               ? const Color(0xFF23254A)
               : const Color(0xFFEEF2FF),
@@ -53,9 +56,12 @@ class ActivitiesScreen extends StatelessWidget {
           title: 'Academic Progress',
           subtitle: 'Review GPA, CGPA and academic results',
           onTap: () => onOpen(StudentRoutes.academicProgress),
-        ),
+        )
+            .animate(delay: 40.ms)
+            .fadeIn(duration: 180.ms, curve: Curves.easeOutCubic)
+            .slideY(begin: 0.03, end: 0, duration: 180.ms),
         _LinkCard(
-          icon: Icons.event_note_outlined,
+          icon: LucideIcons.calendarRange,
           iconBackground: isDark
               ? const Color(0xFF2B2224)
               : const Color(0xFFFFF7ED),
@@ -65,9 +71,12 @@ class ActivitiesScreen extends StatelessWidget {
           title: 'Academic Calendar',
           subtitle: 'Important academic dates and deadlines',
           onTap: () => onOpen(StudentRoutes.academicCalendar),
-        ),
+        )
+            .animate(delay: 80.ms)
+            .fadeIn(duration: 180.ms, curve: Curves.easeOutCubic)
+            .slideY(begin: 0.03, end: 0, duration: 180.ms),
         _LinkCard(
-          icon: Icons.assignment_turned_in_outlined,
+          icon: LucideIcons.clipboardCheck,
           iconBackground: isDark
               ? const Color(0xFF123328)
               : const Color(0xFFECFDF5),
@@ -77,7 +86,10 @@ class ActivitiesScreen extends StatelessWidget {
           title: 'Attendance History',
           subtitle: 'Review your personal attendance records',
           onTap: () => onOpen(StudentRoutes.attendanceHistory),
-        ),
+        )
+            .animate(delay: 120.ms)
+            .fadeIn(duration: 180.ms, curve: Curves.easeOutCubic)
+            .slideY(begin: 0.03, end: 0, duration: 180.ms),
       ]),
     );
   }
@@ -116,9 +128,9 @@ class StudentProfileScreen extends StatelessWidget {
                 onPressed: onOpenSettings,
                 tooltip: 'Settings',
                 icon: Icon(
-                  Icons.settings_outlined,
+                  LucideIcons.settings,
                   color: AppColors.inkOf(context),
-                  size: 20,
+                  size: 19,
                 ),
               ),
             ),
@@ -157,9 +169,28 @@ class StudentProfileScreen extends StatelessWidget {
     ];
 
     final avatarBytes = decodeBase64OrDataUrl(details?.avatarDataUrl);
+    final isDark = AppColors.isDark(context);
 
     return _scroll([
-      StudentCard(
+      ShadCard(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        radius: BorderRadius.circular(20),
+        backgroundColor: AppColors.surfaceOf(context),
+        border: ShadBorder.all(
+          color: isDark
+              ? AppColors.darkBorder
+              : AppColors.borderOf(context).withValues(alpha: 0.8),
+          width: 1,
+        ),
+        shadows: isDark
+            ? const []
+            : [
+                BoxShadow(
+                  color: AppColors.ink.withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
         child: Column(
           children: [
             Container(
@@ -182,14 +213,14 @@ class StudentProfileScreen extends StatelessWidget {
                       width: 104,
                       height: 104,
                       errorBuilder: (_, _, _) => Icon(
-                        Icons.person_outline,
-                        size: 48,
+                        LucideIcons.user,
+                        size: 44,
                         color: AppColors.accentOf(context),
                       ),
                     )
                   : Icon(
-                      Icons.person_outline,
-                      size: 48,
+                      LucideIcons.user,
+                      size: 44,
                       color: AppColors.accentOf(context),
                     ),
             ),
@@ -213,7 +244,7 @@ class StudentProfileScreen extends StatelessWidget {
         ),
       ),
       _ProfileSection(
-        icon: Icons.person_outline,
+        icon: LucideIcons.user,
         title: 'Student Information',
         rows: [
           ('Matric No', matric),
@@ -223,7 +254,7 @@ class StudentProfileScreen extends StatelessWidget {
         ],
       ),
       _ProfileSection(
-        icon: Icons.school_outlined,
+        icon: LucideIcons.graduationCap,
         title: 'Academic Information',
         rows: [
           ('Programme', programme),
@@ -231,7 +262,7 @@ class StudentProfileScreen extends StatelessWidget {
         ],
       ),
       _ProfileSection(
-        icon: Icons.people_outline,
+        icon: LucideIcons.users,
         title: 'Parents & Guardians',
         rows: guardianRows,
       ),
@@ -1078,59 +1109,83 @@ class _LinkCard extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: StudentCard(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: iconBackground,
-                borderRadius: BorderRadius.circular(14),
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    return ShadCard(
+      padding: EdgeInsets.zero,
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
+      ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
-              child: Icon(icon, color: iconColor, size: 24),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: AppColors.inkOf(context),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+            ],
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: iconBackground,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: AppColors.mutedOf(context),
-                      fontSize: 13,
-                    ),
+                  child: Icon(icon, color: iconColor, size: 22),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: AppColors.inkOf(context),
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: AppColors.mutedOf(context),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.mutedOf(context),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Icon(
-              Icons.arrow_forward,
-              size: 20,
-              color: AppColors.mutedOf(context),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AboutLinkRow extends StatelessWidget {
@@ -1196,21 +1251,40 @@ class _ProfileSection extends StatelessWidget {
   final List<(String, String)> rows;
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final divider = AppColors.dividerOf(context);
-    return StudentCard(
+    return ShadCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
+      ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 40,
-                height: 26,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: AppColors.paleSurfaceOf(context),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: AppColors.accentOf(context), size: 16),
+                child: Icon(icon, color: AppColors.accentOf(context), size: 17),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -1230,29 +1304,26 @@ class _ProfileSection extends StatelessWidget {
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: 1, color: divider),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     rows[i].$1,
                     style: TextStyle(
                       color: AppColors.mutedOf(context),
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      rows[i].$2,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: AppColors.inkOf(context),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
+                  const SizedBox(height: 3),
+                  Text(
+                    rows[i].$2,
+                    style: TextStyle(
+                      color: AppColors.inkOf(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
                     ),
                   ),
                 ],

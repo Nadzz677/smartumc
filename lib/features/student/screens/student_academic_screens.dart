@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/academics/academic_models.dart';
 import '../../../core/academics/academic_repository.dart';
@@ -77,7 +78,12 @@ class _TimetableScreenState extends State<TimetableScreen> {
               .toList();
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, 104),
+            padding: EdgeInsets.fromLTRB(
+              0,
+              AppSpacing.md,
+              0,
+              studentBottomScrollPadding(context),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -330,21 +336,58 @@ class _TimetableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final ink = AppColors.inkOf(context);
     final muted = AppColors.mutedOf(context);
-    return StudentCard(
+    final accent = AppColors.accentOf(context);
+    final timeBg = isDark
+        ? const Color(0xFF164E63)
+        : const Color(0xFFE0F2FE);
+
+    return ShadCard(
+      padding: const EdgeInsets.all(16),
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
+      ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${entry.startTime}–${entry.endTime}',
-            style: TextStyle(
-              color: AppColors.accentOf(context),
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+          ShadBadge.secondary(
+            backgroundColor: timeBg,
+            hoverBackgroundColor: timeBg,
+            foregroundColor: accent,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.clock, size: 12, color: accent),
+                const SizedBox(width: 5),
+                Text(
+                  '${entry.startTime}–${entry.endTime}',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             entry.courseName,
             style: TextStyle(
@@ -363,19 +406,40 @@ class _TimetableCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
-                child: Text(
-                  entry.lecturerName?.trim().isNotEmpty == true
-                      ? entry.lecturerName!
-                      : 'Assigned Lecturer',
-                  style: TextStyle(color: muted, fontSize: 13),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.user, size: 14, color: muted),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        entry.lecturerName?.trim().isNotEmpty == true
+                            ? entry.lecturerName!
+                            : 'Assigned Lecturer',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Flexible(
-                child: Text(
-                  entry.venue,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(color: muted, fontSize: 13),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Icon(LucideIcons.mapPin, size: 14, color: muted),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        entry.venue,
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

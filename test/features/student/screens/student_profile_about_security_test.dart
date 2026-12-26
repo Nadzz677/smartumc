@@ -15,7 +15,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: child));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
+        home: child,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -43,7 +49,7 @@ void main() {
     expect(find.text('Parents & Guardians'), findsOneWidget);
     expect(find.text('DIT2026001'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byTooltip('Settings'));
     expect(settingsOpened, isTrue);
     expect(tester.takeException(), isNull);
   });

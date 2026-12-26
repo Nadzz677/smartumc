@@ -54,6 +54,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentHomeScreen(
           user: student,
           repository: repository,

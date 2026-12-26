@@ -317,6 +317,8 @@ void main() {
     final service = AuthService(repository: authRepository);
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentApplication(
           user: authRepository.user!,
           authService: service,
@@ -365,7 +367,7 @@ void main() {
       expect(find.text('dit2026003'), findsOneWidget);
       expect(find.text('Not provided'), findsWidgets);
       expect(find.text('0000000000'), findsNothing);
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('student-screen-settings')),
@@ -395,6 +397,8 @@ void main() {
     String? selectedRoute;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: ActivitiesScreen(onOpen: (route) => selectedRoute = route),
       ),
     );
@@ -416,6 +420,8 @@ void main() {
     final service = AuthService(repository: _FakeAuthRepository());
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentApplication(
           user: user,
           authService: service,
@@ -434,6 +440,8 @@ void main() {
     final failedRepository = _FakeAcademicRepository()..timetableFails = true;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentApplication(
           user: user,
           authService: service,
@@ -482,7 +490,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('student-tab-profile')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign Out'));
     await tester.tap(find.text('Sign Out'));

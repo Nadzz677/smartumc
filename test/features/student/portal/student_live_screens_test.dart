@@ -235,6 +235,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: AppTheme.shadBuilder,
         home: StudentProfileScreen(
           user: const AuthUser(
             uid: 'stu-1',

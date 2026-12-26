@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/academics/academic_models.dart';
@@ -240,26 +240,25 @@ class _ClassOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    return Container(
+    return ShadCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkBorder
-              : AppColors.divider.withValues(alpha: 0.5),
-        ),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  blurRadius: 6,
-                  offset: Offset(4, 4),
-                ),
-              ],
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
       ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -307,16 +306,10 @@ class _ClassOverviewCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      SvgPicture.asset(
-                        'assets/design/home/link_next.svg',
-                        width: 16.08,
-                        height: 16,
-                        fit: BoxFit.contain,
-                        colorFilter: ColorFilter.mode(
-                          AppColors.accentOf(context),
-                          BlendMode.srcIn,
-                        ),
-                        excludeFromSemantics: true,
+                      Icon(
+                        LucideIcons.arrowRight,
+                        size: 15,
+                        color: AppColors.accentOf(context),
                       ),
                     ],
                   ),
@@ -379,18 +372,18 @@ class _ScheduleContent extends StatelessWidget {
 
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
-    return Container(
+    return ShadCard(
       key: const ValueKey('home-schedule-empty-card'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.paleSurfaceOf(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? AppColors.borderOf(context)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
+      padding: const EdgeInsets.all(14),
+      radius: BorderRadius.circular(16),
+      backgroundColor: AppColors.paleSurfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.borderOf(context)
+            : Colors.black.withValues(alpha: 0.06),
+        width: 1,
       ),
+      shadows: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -410,7 +403,7 @@ class _ScheduleContent extends StatelessWidget {
               color: AppColors.inkOf(context),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             subtitle,
             style: TextStyle(
@@ -444,19 +437,19 @@ class _ClassStatusCard extends StatelessWidget {
         ? accent
         : AppColors.mutedOf(context);
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkBorder
-              : (item.isPrimary
-                    ? Colors.black.withValues(alpha: 0.06)
-                    : AppColors.divider.withValues(alpha: 0.6)),
-        ),
+    return ShadCard(
+      padding: const EdgeInsets.all(14),
+      radius: BorderRadius.circular(16),
+      backgroundColor: background,
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : (item.isPrimary
+                  ? Colors.black.withValues(alpha: 0.06)
+                  : AppColors.divider.withValues(alpha: 0.6)),
+        width: 1,
       ),
+      shadows: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -547,12 +540,11 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
+    return ShadBadge.secondary(
+      backgroundColor: background,
+      hoverBackgroundColor: background,
+      foregroundColor: textColor,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       child: Text(
         label,
         style: TextStyle(
@@ -582,25 +574,25 @@ class _QuickLinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkBorder
-              : AppColors.divider.withValues(alpha: 0.5),
-        ),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  blurRadius: 6,
-                  offset: Offset(4, 4),
-                ),
-              ],
+    return ShadCard(
+      padding: EdgeInsets.zero,
+      radius: BorderRadius.circular(20),
+      backgroundColor: AppColors.surfaceOf(context),
+      border: ShadBorder.all(
+        color: isDark
+            ? AppColors.darkBorder
+            : AppColors.borderOf(context).withValues(alpha: 0.8),
+        width: 1,
       ),
+      shadows: isDark
+          ? const []
+          : [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
@@ -632,7 +624,7 @@ class _QuickLinkCard extends StatelessWidget {
                           title,
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.inkOf(context),
                           ),
                         ),
@@ -649,12 +641,10 @@ class _QuickLinkCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  SvgPicture.asset(
-                    'assets/design/home/external_link.svg',
-                    width: 18,
-                    height: 18,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
+                  Icon(
+                    LucideIcons.externalLink,
+                    size: 17,
+                    color: AppColors.mutedOf(context),
                   ),
                 ],
               ),

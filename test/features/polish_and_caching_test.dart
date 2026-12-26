@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:smartumc/core/academics/academic_models.dart';
 import 'package:smartumc/core/academics/academic_repository.dart';
 import 'package:smartumc/core/authentication/auth_user.dart';
@@ -85,6 +86,7 @@ void main() {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: ThemeMode.dark,
+          builder: AppTheme.shadBuilder,
           home: StudentHomeScreen(
             user: const AuthUser(
               uid: 'stu-1',
@@ -105,11 +107,10 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text("You're all caught up!"), findsOneWidget);
 
-      final emptyCard = tester.widget<Container>(
+      final emptyCard = tester.widget<ShadCard>(
         find.byKey(const ValueKey('home-schedule-empty-card')),
       );
-      final decoration = emptyCard.decoration! as BoxDecoration;
-      expect(decoration.color, AppColors.darkSurfaceElevated);
+      expect(emptyCard.backgroundColor, AppColors.darkSurfaceElevated);
 
       // Verify "View full schedule" sits flush with the inner card's right edge.
       final cardRect = tester.getRect(
